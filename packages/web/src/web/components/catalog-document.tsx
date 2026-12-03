@@ -1,7 +1,8 @@
+import { defaultArtistProfile, type ArtistProfile } from "../../shared/artist-profile";
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import { pagesImageUrl } from "../../shared/images";
-import { contacts, award, money } from "../../shared/gallery";
+import { contacts, money } from "../../shared/gallery";
 import { catalogOrder, visibleSeries, type SeriesData } from "../../shared/series";
 import type { Artwork } from "./gallery-ui";
 
@@ -44,7 +45,7 @@ const style = StyleSheet.create({
     justifyContent: "space-between",
   },
 });
-export async function createCatalog(works: Artwork[], profile: { email: string; city: string }, rows: SeriesData[]) {
+export async function createCatalog(works: Artwork[], profile: { email: string; city: string }, rows: SeriesData[], artist: ArtistProfile = defaultArtistProfile) {
   const series = visibleSeries(rows);
   const qr = await QRCode.toDataURL(origin(), {
     type: "image/jpeg",
@@ -54,16 +55,29 @@ export async function createCatalog(works: Artwork[], profile: { email: string; 
   });
   const ordered = catalogOrder(works, series);
   const doc = (
-    <Document title="Каталог работ — Alain Rusin" author="Алексей Русин">
+    <Document title="Каталог работ — Alain Rusin" author={artist.name}>
       <Page size="A4" style={style.page}>
         <Image src={pagesImageUrl("/images/logo.jpg")} style={style.logo} />
         <Text style={style.title}>Каталог работ</Text>
         <Text style={{ textAlign: "center", fontSize: 15 }}>{new Date().getFullYear()}</Text>
         <View style={style.line} />
-        <Text style={{ ...style.small, textAlign: "center", marginTop: 15 }}>{award}</Text>
+        <Text style={{ ...style.small, textAlign: "center", marginTop: 15 }}>{artist.awardLine}</Text>
         <Text style={{ ...style.small, textAlign: "center", marginTop: 20 }}>{profile.city}</Text>
       </Page>
-      {ordered.map((a, i) => (
+      {(artist.curatorialStatement.length > 0 || artist.cvMilestones.length > 0) && <Page size="A4" style={style.page}>
+        {artist.curatorialStatement.length > 0 && <>
+          <Text style={style.artworkTitle} minPresenceAhead={30}>Кураторская концепция</Text>
+          {artist.curatorialStatement.map((text, i) => <Text key={i} style={{ marginVertical: 7, lineHeight: 1.4 }}>{text}</Text>)}
+        </>}
+        {artist.cvMilestones.length > 0 && <>
+          <Text style={style.artworkTitle} minPresenceAhead={32}>Выставочное CV</Text>
+          {artist.cvMilestones.map(row => <View key={row.id} wrap={false} style={{ marginVertical: 7 }}>
+            <Text>{row.year} · {row.title}</Text>
+            {row.detail && <Text style={style.small}>{row.detail}</Text>}
+          </View>)}
+        </>}
+      </Page>}
+      {ordered.map((a) => (
         <Page key={a.id} size="A4" style={style.page}>
           <Text style={style.series}>{series.find((s) => s.slug === a.series)?.title}</Text>
           <Image
@@ -84,8 +98,8 @@ export async function createCatalog(works: Artwork[], profile: { email: string; 
           ))}
           <Text style={style.price}>{money(a.price)}</Text>
           <View style={style.footer}>
-            <Text>ALAIN RUSIN</Text>
-            <Text>{i + 2}</Text>
+            <Text>{artist.latinName.toUpperCase()}</Text>
+            <Text render={({ pageNumber }) => String(pageNumber)} />
           </View>
         </Page>
       ))}

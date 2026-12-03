@@ -2328,3 +2328,7 @@ td {
 .media-cover-placeholder { background: #f0ede6; color: #8e744f; padding: 28px; min-height: 150px; display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid #b8996f; }
 .media-cover-placeholder span { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
 .media-cover-placeholder p { margin: 14px 0 0; color: #2c2c2c; font-size: 19px; }
+
+.artist-fields { padding: 0; border: 0; min-width: 0; }
+.artist-row { border-top: 1px solid #ffffff24; padding-top: 1rem; }
+.artist-fields button:disabled { opacity: .5; cursor: default; }

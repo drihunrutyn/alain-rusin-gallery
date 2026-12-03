@@ -20,6 +20,7 @@ export function PdfButton() {
         works.filter((a) => a.status === "available"),
         profile,
         series,
+        profile.artist,
       );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

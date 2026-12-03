@@ -194,7 +194,7 @@ export function ArtworkCard({ item }: { item: Artwork }) {
         <h3>{item.title}</h3>
         <div className="artwork-bottom">
           <span>{item.dimensions}</span>
-          <span>{money(item.price)}</span>
+          {item.status !== "sold" && item.status !== "private" && <span>{money(item.price)}</span>}
         </div>
       </div>
     </Link>

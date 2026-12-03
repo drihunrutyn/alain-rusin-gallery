@@ -38,6 +38,7 @@ import {
 import { Loading, ErrorMessage, type Artwork } from "../components/gallery-ui";
 import { ImageUpload } from "../components/upload";
 import { EmbeddedMedia } from "../components/embedded-media";
+import { ArtistAdmin } from "./artist-admin";
 import { SeriesAdmin } from "./series-admin";
 import { PdfButton } from "../components/pdf-catalog";
 import { assetUrl } from "../lib/site";
@@ -131,6 +132,7 @@ export function Admin() {
       title,
       FileText,
     ]),
+    ["/admin/artist", "О художнике и CV", FileText],
     ["/admin/settings", "Настройки", Settings],
   ] as const;
   if (me.isLoading) return <Loading />;
@@ -182,7 +184,7 @@ export function Admin() {
             <LockKeyhole size={13} /> {me.data.login}
           </span>
         </div>
-        {["artworks", "series", "content", "settings"].includes(section) && <p className="muted small">Изменения сохраняются сразу. Витрина и PDF обновляются в 10:00, 13:00, 16:00 и 19:00 по Москве. Срочное обновление: GitHub Actions → Deploy static storefront → Run workflow.</p>}
+        {["artworks", "series", "content", "artist", "settings"].includes(section) && <p className="muted small">Изменения сохраняются сразу. Витрина и PDF обновляются в 10:00, 13:00, 16:00 и 19:00 по Москве. Срочное обновление: GitHub Actions → Deploy static storefront → Run workflow.</p>}
         {section === "dashboard" ? (
           <Dashboard />
         ) : section === "artworks" ? (
@@ -193,6 +195,8 @@ export function Admin() {
           <RequestsAdmin />
         ) : section === "content" ? (
           <ContentAdmin type={contentType in contentTypes ? contentType : "interview"} />
+        ) : section === "artist" ? (
+          <ArtistAdmin />
         ) : section === "settings" ? (
           <SettingsAdmin />
         ) : (

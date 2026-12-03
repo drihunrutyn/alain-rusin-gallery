@@ -187,7 +187,7 @@ export function ArtworkPage() {
                 </div>
               ))}
             </dl>
-            <p className="detail-price">{money(a.price)}</p>
+            {a.status !== "sold" && a.status !== "private" && <p className="detail-price">{money(a.price)}</p>}
             <button className="button filled" onClick={() => setModal("Запросить работу")}>
               Запросить работу <ArrowUpRight size={16} />
             </button>

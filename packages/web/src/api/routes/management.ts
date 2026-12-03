@@ -1,3 +1,4 @@
+import { artistInput, artistSettingKey, readArtistProfile } from "../../shared/artist-profile";
 import { z } from "zod";
 import { eq, desc } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
@@ -118,6 +119,14 @@ export const management = {
       top,
       recent: requests.slice(0, 6),
     };
+  }),
+  artistProfile: admin.handler(async () => {
+    const [row] = await db.select({ value: t.adminSettings.value }).from(t.adminSettings).where(eq(t.adminSettings.key, artistSettingKey));
+    return readArtistProfile(row?.value);
+  }),
+  saveArtistProfile: admin.input(artistInput).handler(async ({ input }) => {
+    await setSetting(artistSettingKey, JSON.stringify(input));
+    return input;
   }),
   settings: admin.handler(async () => {
     const s = await settings();

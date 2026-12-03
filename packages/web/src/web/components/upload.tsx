@@ -4,22 +4,24 @@ import { ErrorMessage } from "./gallery-ui";
 import { optimizeJpeg } from "../lib/optimize-image";
 import { isPublicImagePath, pagesImageUrl } from "../../shared/images";
 export function ImageUpload({
+  fileOnly = false,
   value,
   onChange,
   type: _type = "artworks",
 }: {
+  fileOnly?: boolean;
   value: string;
   onChange: (url: string) => void;
   type?: "artworks" | "content" | "rooms";
 }) {
-  const [preview, setPreview] = useState<{ path: string; url: string } | null>(null);
+  const [preview, setPreview] = useState<{ path: string; url: string; size: string } | null>(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function upload(file?: File) {
     if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 20000000) {
-      setError("Нужен JPG, PNG или WebP до 20 МБ");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 25 * 1024 * 1024) {
+      setError("Нужен JPG, PNG или WebP до 25 МБ");
       return;
     }
     setPending(true);
@@ -29,7 +31,7 @@ export function ImageUpload({
       const response = await fetch("/api/admin/upload", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpg });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Не удалось сохранить изображение");
-      setPreview({ path: result.path, url: URL.createObjectURL(jpg) });
+      setPreview({ path: result.path, url: URL.createObjectURL(jpg), size: `${Math.ceil(file.size / 1024)} КБ → ${Math.ceil(jpg.size / 1024)} КБ` });
       onChange(result.path);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ошибка загрузки");
@@ -57,7 +59,8 @@ export function ImageUpload({
           onChange={(e) => void upload(e.target.files?.[0])}
         />
       </label>
-      <label>
+      {preview?.path === value && <output className="muted small">{preview.size}</output>}
+      {!fileOnly && <label>
         Ссылка на изображение
         <input
           aria-label="Ссылка на изображение"
@@ -65,7 +68,7 @@ export function ImageUpload({
           onChange={(e) => onChange(e.target.value)}
           placeholder="/images/….jpg или HTTPS-ссылка для импорта"
         />
-      </label>
+      </label>}
       <small className="muted">JPG до 900 КБ, до 2000 px. На витрине и в PDF — после ближайшей сборки.</small>
       {error && <ErrorMessage message={error} />}
     </div>
