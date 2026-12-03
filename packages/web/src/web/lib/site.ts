@@ -1,4 +1,6 @@
-export const publicSiteUrl = (import.meta.env.VITE_PUBLIC_SITE_URL || "https://drihunrutyn.github.io/alain-rusin-gallery").replace(/\/$/, "");
+import { galleryOrigin } from "../../shared/site";
+
+export const publicSiteUrl = (import.meta.env.VITE_PUBLIC_SITE_URL || galleryOrigin).replace(/\/$/, "");
 export const adminSiteUrl = (import.meta.env.VITE_ADMIN_SITE_URL || "https://alain-rusin.onrender.com").replace(/\/$/, "");
 export const routerBase = (import.meta.env.BASE_URL || "/").replace(/\/$/, "");
 export function assetUrl(value: string) {

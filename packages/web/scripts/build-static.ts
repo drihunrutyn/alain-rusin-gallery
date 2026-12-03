@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
 import { readPublicSnapshot, snapshotHash } from "./public-snapshot";
+import { galleryOrigin } from "../src/shared/site";
 import { routeMetadata } from "../src/shared/metadata";
 import type { PublicSnapshot } from "../src/shared/public-data";
 
@@ -11,12 +12,12 @@ const web = path.join(root, "packages/web");
 const out = path.join(root, "out");
 const staging = path.join(root, ".build");
 const serverBuild = path.join(web, ".build/ssr");
-const base = process.env.PAGES_BASE_PATH || "/alain-rusin-gallery/";
-if (!/^\/(?:[A-Za-z0-9._-]+\/)*$/.test(base)) throw new Error("PAGES_BASE_PATH must start and end with / and contain safe path segments");
+const base = process.env.VITE_BASE_PATH || "/";
+if (!/^\/(?:[A-Za-z0-9._-]+\/)*$/.test(base)) throw new Error("VITE_BASE_PATH must start and end with / and contain safe path segments");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required: static build reads the live catalog, never substitutes seed data");
-const site = (process.env.PUBLIC_SITE_URL || "https://drihunrutyn.github.io/alain-rusin-gallery").replace(/\/$/, "");
+const site = (process.env.PUBLIC_SITE_URL || galleryOrigin).replace(/\/$/, "");
 if (new URL(site).protocol !== "https:") throw new Error("PUBLIC_SITE_URL must use HTTPS");
-process.env.PAGES_BASE_PATH = base;
+process.env.VITE_BASE_PATH = base;
 process.env.PUBLIC_SITE_URL = site;
 
 // Reads only public tables/keys. A workflow builds exactly the snapshot whose hash it checked.

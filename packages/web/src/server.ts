@@ -1,8 +1,9 @@
 import app from "./api";
+import { galleryOrigin } from "./shared/site";
 import { session } from "./api/lib/security";
 
 const dist = `${import.meta.dirname}/../dist`;
-const publicSite = (process.env.PUBLIC_SITE_URL || "https://drihunrutyn.github.io/alain-rusin-gallery").replace(/\/$/, "");
+const publicSite = (process.env.PUBLIC_SITE_URL || galleryOrigin).replace(/\/$/, "");
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   async fetch(request) {

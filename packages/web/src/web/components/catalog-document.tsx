@@ -1,7 +1,8 @@
 import { defaultArtistProfile, type ArtistProfile } from "../../shared/artist-profile";
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
 import QRCode from "qrcode";
-import { contacts, money } from "../../shared/gallery";
+import { catalogEmail } from "../../shared/site";
+import { contacts, formatDimensions, money } from "../../shared/gallery";
 import { catalogOrder, visibleSeries, type SeriesData } from "../../shared/series";
 import type { Artwork } from "./gallery-ui";
 
@@ -26,6 +27,7 @@ const style = StyleSheet.create({
     marginBottom: 18,
   },
   small: { fontSize: 9, color: "#77736C", lineHeight: 1.7 },
+  contact: { textAlign: "center", marginBottom: 12, letterSpacing: 0 },
   line: { borderBottomWidth: 0.5, borderBottomColor: "#B8996F", marginVertical: 20 },
   series: { fontSize: 11, letterSpacing: 2, color: "#8E744F", marginBottom: 15 },
   image: { width: "100%", height: 400, objectFit: "contain", marginBottom: 25 },
@@ -45,7 +47,9 @@ const style = StyleSheet.create({
     justifyContent: "space-between",
   },
 });
-export async function createCatalog(works: Artwork[], profile: { email: string; city: string }, rows: SeriesData[], artist: ArtistProfile = defaultArtistProfile) {
+const keepWord = (word: string) => [word];
+
+export async function createCatalog(works: Artwork[], profile: { city: string }, rows: SeriesData[], artist: ArtistProfile = defaultArtistProfile) {
   const series = visibleSeries(rows);
   const qr = await QRCode.toDataURL(publicSiteUrl, {
     type: "image/jpeg",
@@ -88,7 +92,7 @@ export async function createCatalog(works: Artwork[], profile: { email: string; 
           {[
             ["Год", String(a.year)],
             ["Техника", a.technique],
-            ["Размеры", a.dimensions],
+            ["Размеры", formatDimensions(a.dimensions)],
             ["Оформление", a.framing],
           ].map(([key, value]) => (
             <View key={key} style={style.row}>
@@ -108,15 +112,13 @@ export async function createCatalog(works: Artwork[], profile: { email: string; 
         <Text style={style.title}>Контакты</Text>
         <Text style={{ textAlign: "center", marginBottom: 25 }}>{profile.city}</Text>
         {contacts.map((c) => (
-          <Text key={c.label} style={{ textAlign: "center", marginBottom: 12 }}>
+          <Text key={c.label} style={style.contact} hyphenationCallback={keepWord}>
             {c.label} · {c.detail}
           </Text>
         ))}
-        {profile.email && (
-          <Text style={{ textAlign: "center", marginBottom: 12 }}>{profile.email}</Text>
-        )}
+        <Text style={style.contact} hyphenationCallback={keepWord}>{catalogEmail}</Text>
         <Image src={qr} style={{ width: 110, height: 110, alignSelf: "center", marginTop: 35 }} />
-        <Text style={{ ...style.small, textAlign: "center", marginTop: 15 }}>{publicSiteUrl}</Text>
+        <Text style={{ ...style.small, ...style.contact, marginTop: 15 }} hyphenationCallback={keepWord}>{publicSiteUrl}</Text>
       </Page>
     </Document>
   );

@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "rea
 import { statuses, contacts, money } from "../../shared/gallery";
 import { useArtistProfile, usePublicData, useSeries } from "../public-data";
 import { client } from "../lib/api";
-import { adminSiteUrl, assetUrl, requestLinks } from "../lib/site";
+import { adminSiteUrl, assetUrl, publicSiteUrl, requestLinks } from "../lib/site";
 
 export type Artwork = import("../../shared/gallery").ArtworkData;
 export const IconArrow = ({ diagonal = false }: { diagonal?: boolean }) =>
@@ -95,6 +95,8 @@ export function Footer() {
             Алексей Русин (Alain Rusin)
             <br />
             Санкт-Петербург
+            <br />
+            <a href={publicSiteUrl}>{new URL(publicSiteUrl).host}</a>
           </p>
         </div>
         <div>
@@ -231,7 +233,7 @@ export function AwardLine() {
     <div className="award-line container">
       <span className="award-symbol">✦</span>
       <p>{artist.awardLine}</p>
-      <span className="award-year">2025 / 2026</span>
+      <span className="award-year">2026</span>
     </div>
   );
 }

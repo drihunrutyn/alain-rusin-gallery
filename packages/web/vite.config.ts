@@ -6,6 +6,7 @@ import runableAnalyticsPlugin from "./vite/__plugins/runable-analytics-plugin";
 import honoDevPlugin from "./vite/__plugins/hono-dev-plugin";
 import assetOptimizerPlugin from "./vite/__plugins/asset-optimizer-plugin";
 import ports from "../../__ports.cjs";
+import { galleryOrigin } from "./src/shared/site";
 import { readFileSync } from "node:fs";
 
 const root = path.resolve(__dirname, "../..");
@@ -14,13 +15,13 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, root, "");
   Object.assign(process.env, env);
   const isStatic = mode === "static";
-  const base = isStatic ? (process.env.PAGES_BASE_PATH || "/alain-rusin-gallery/") : "/";
+  const base = isStatic ? (process.env.VITE_BASE_PATH || "/") : "/";
 
   return {
     base,
     define: {
       "import.meta.env.VITE_API_ORIGIN": JSON.stringify(isStatic ? (process.env.ADMIN_SITE_URL || "https://alain-rusin.onrender.com") : ""),
-      "import.meta.env.VITE_PUBLIC_SITE_URL": JSON.stringify(process.env.PUBLIC_SITE_URL || "https://drihunrutyn.github.io/alain-rusin-gallery"),
+      "import.meta.env.VITE_PUBLIC_SITE_URL": JSON.stringify(process.env.PUBLIC_SITE_URL || galleryOrigin),
       "import.meta.env.VITE_ADMIN_SITE_URL": JSON.stringify(process.env.ADMIN_SITE_URL || "https://alain-rusin.onrender.com"),
     },
     // All env files live at the repo root — keep Vite's own env loading there too,

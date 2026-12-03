@@ -3,7 +3,7 @@
 Существующий стек сохранён: Bun, Vite, React, Hono, Drizzle, Turso, Tigris S3. Ветка `github-pages` — статическая витрина; `main` — существующий сервер Render с точечно добавленными сериями и видео. Ветки не следует сливать целиком.
 
 ## Адреса
-- Витрина: https://drihunrutyn.github.io/alain-rusin-gallery/
+- Витрина: https://a-rusin.ru
 - Кабинет: https://alain-rusin.onrender.com/admin/login
 - Репозиторий: https://github.com/drihunrutyn/alain-rusin-gallery
 

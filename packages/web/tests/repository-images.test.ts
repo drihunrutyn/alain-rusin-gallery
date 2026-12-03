@@ -16,7 +16,7 @@ const jpeg = () => sharp({ create: { width: 16, height: 12, channels: 3, backgro
 test("repository path rejects external hosts, traversal and non-JPG", () => {
   for (const bad of ["https://host/image.jpg", "//host/images/x.jpg", "/images/../x.jpg", "/images/%2e%2e/x.jpg", "/images/x.webp", "/images/x.png", "/images/x.jpg?q=1"])
     expect(isPublicImagePath(bad)).toBe(false);
-  expect(pagesImageUrl("/images/uploads/test-123.jpg")).toBe("https://drihunrutyn.github.io/alain-rusin-gallery/images/uploads/test-123.jpg");
+  expect(pagesImageUrl("/images/uploads/test-123.jpg")).toBe("https://a-rusin.ru/images/uploads/test-123.jpg");
 });
 test("server inspects real format, bytes and dimensions", async () => {
   await validateJpeg(await jpeg());

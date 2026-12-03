@@ -1,9 +1,13 @@
 # Публикация и эксплуатация
 
 ## Существующие сервисы
-- Pages: https://drihunrutyn.github.io/alain-rusin-gallery/ — Source: GitHub Actions.
+- Pages: https://a-rusin.ru — Source: GitHub Actions. Старый адрес https://drihunrutyn.github.io/alain-rusin-gallery/ перенаправляет на пользовательский домен.
 - Render: https://alain-rusin.onrender.com — Docker, ветка `main`, сервис `srv-dbhlqie1egvs73ftekt0`, Auto-Deploy включён. Остальные сервисы не затрагиваются.
 - Действующие внешние Turso и Tigris S3 остаются на месте. Не создавать новые базы, не менять auth/S3/секреты сервера ради публикации.
+
+## Пользовательский домен
+
+Settings → Pages → Custom domain: `a-rusin.ru`. Для GitHub Actions файл `packages/web/public/CNAME` включается в артефакт, но не заменяет настройку домена в GitHub. После появления DNS-записей и выпуска сертификата включить Enforce HTTPS и проверить старый адрес, прямые URL `/gallery/` и `/privacy/` и генерацию PDF.
 
 ## Добавочная миграция серий
 Единственная корневая `.env`: `DATABASE_URL`, отдельный write `DATABASE_MIGRATION_AUTH_TOKEN`. Обычный `DATABASE_AUTH_TOKEN` для Pages должен оставаться read-only.
