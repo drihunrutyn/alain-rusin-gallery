@@ -1,3 +1,4 @@
+import { defaultArtistProfile } from "../shared/artist-profile";
 import { createContext, useContext } from "react";
 import type { PublicSnapshot } from "../shared/public-data";
 import { visibleSeries } from "../shared/series";
@@ -14,3 +15,5 @@ export const useArtworks = () => {
 export const useArtwork = (id: string) => result(usePublicData().artworks.find(a => a.id === id));
 export const useMedia = () => result(usePublicData().content);
 export const useRooms = () => result(usePublicData().rooms);
+
+export const useArtistProfile = () => usePublicData().artist ?? defaultArtistProfile;

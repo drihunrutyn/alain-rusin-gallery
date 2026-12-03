@@ -1,8 +1,7 @@
 import { assetUrl } from "../lib/site";
 import { Link } from "wouter";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { aboutText } from "../../shared/gallery";
-import { useArtworks, useSeries } from "../public-data";
+import { useArtworks, useSeries, useArtistProfile } from "../public-data";
 import {
   ArtworkCard,
   AwardLine,
@@ -12,6 +11,7 @@ import {
 } from "../components/gallery-ui";
 
 export default function Home() {
+  const artist = useArtistProfile();
   const works = useArtworks();
   const series = useSeries().data;
   return (
@@ -19,7 +19,7 @@ export default function Home() {
       <section className="hero container">
         <div className="hero-copy">
           <div className="hero-label">
-            <span className="line" /> Алексей Русин · Alain Rusin
+            <span className="line" /> {artist.name} · {artist.latinName}
           </div>
           <h1>
             АБСТРАКТНЫЙ
@@ -51,7 +51,7 @@ export default function Home() {
             <span>Северная Пальмира</span>
             <span>Цветы Ириды</span>
           </div>
-          <span className="hero-side-label">ALAIN RUSIN — САНКТ-ПЕТЕРБУРГ</span>
+          <span className="hero-side-label">{artist.latinName.toUpperCase()} — {artist.city.toUpperCase()}</span>
         </div>
         <a className="scroll-cue" href="#series">
           <span>Коллекция</span>
@@ -119,20 +119,16 @@ export default function Home() {
       </section>
       <section className="container artist-section section">
         <div className="artist-image">
-          <img src={assetUrl("/images/artist-portrait.jpg")}  alt="Алексей Русин (Alain Rusin)" loading="lazy" />
+          <img src={assetUrl(artist.portraitUrl)} alt={artist.name} loading="lazy" />
         </div>
         <div className="artist-copy">
           <span className="eyebrow">О художнике / 03</span>
           <h2>
-            Алексей Русин
+            {artist.name}
             <br />
-            <em>Alain Rusin</em>
+            <em>{artist.latinName}</em>
           </h2>
-          <p>{aboutText.split(" Мой путь")[0]}</p>
-          <p>
-            Мой путь — постоянный диалог двух миров: точного языка графики и эмоциональной стихии
-            живописи.
-          </p>
+          {artist.homeLead && <p>{artist.homeLead}</p>}
           <Link to="/about" className="text-link">
             О художнике <ArrowUpRight size={16} />
           </Link>

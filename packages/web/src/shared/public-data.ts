@@ -1,3 +1,4 @@
+import type { ArtistProfile } from "./artist-profile";
 import type { ArtworkData, ContentData } from "./gallery";
 import type { SeriesData } from "./series";
 export interface PublicSnapshot {
@@ -6,5 +7,6 @@ export interface PublicSnapshot {
   content: ContentData[];
   rooms: { id: string; imageUrl: string; createdAt: string }[];
   profile: { email: string; city: string };
+  artist?: ArtistProfile;
   builtAt: string;
 }

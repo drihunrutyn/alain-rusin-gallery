@@ -1,3 +1,4 @@
+import { artistSettingKey, readArtistProfile } from "../src/shared/artist-profile";
 import { inArray, desc, asc, eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { artworkInput, contentInput } from "../src/shared/gallery";
@@ -21,12 +22,15 @@ export async function readPublicSnapshot(): Promise<PublicSnapshot> {
     db.select().from(t.content).orderBy(desc(t.content.createdAt), asc(t.content.id)),
     db.select().from(t.rooms).orderBy(asc(t.rooms.id)),
     db.select().from(t.series).where(eq(t.series.archived, false)).orderBy(asc(t.series.sortOrder), asc(t.series.id)),
-    db.select({ key: t.adminSettings.key, value: t.adminSettings.value }).from(t.adminSettings).where(inArray(t.adminSettings.key, ["email", "city"])).orderBy(asc(t.adminSettings.key)),
+    db.select({ key: t.adminSettings.key, value: t.adminSettings.value }).from(t.adminSettings).where(inArray(t.adminSettings.key, ["email", "city", artistSettingKey])).orderBy(asc(t.adminSettings.key)),
   ]);
   const profile = Object.fromEntries(profileRows.map(r => [r.key, r.value]));
   const active = new Set(series.map(s => s.slug));
+  const artist = readArtistProfile(profile[artistSettingKey]);
+  publicImage(artist.portraitUrl);
   return {
-    artworks: works.filter(a => active.has(a.series)).map(a => { publicImage(a.imageUrl); return { ...artworkInput.parse(a), id: a.id, createdAt: a.createdAt }; }),
+    artist,
+    artworks: works.filter(a => active.has(a.series)).map(a => { publicImage(a.imageUrl); return { ...artworkInput.parse(a), price: a.status === "sold" || a.status === "private" ? 0 : a.price, id: a.id, createdAt: a.createdAt }; }),
     content: media.map(c => { publicImage(c.imageUrl); publicImage(c.coverUrl); return { ...contentInput.parse(c), id: c.id, createdAt: c.createdAt }; }),
     rooms: rooms.map(r => { publicImage(r.imageUrl); return r; }),
     series: series.map(s => { publicImage(s.coverUrl || ""); return { ...seriesInput.parse({ ...s, description: s.description || "", coverUrl: s.coverUrl || "" }), id: s.id, createdAt: s.createdAt }; }),

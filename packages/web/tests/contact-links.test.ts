@@ -20,6 +20,8 @@ describe("Native request links", () => {
       expect(mail.searchParams.get("body")).toContain(v);
       expect(vk.searchParams.get("text")).toContain(v);
     }
+    expect(new URL(links.telegram).searchParams.get("text")).toBe(links.body);
+    expect(new URL(links.whatsapp).searchParams.get("text")).toBe(links.body);
     expect(vk.origin + vk.pathname).toBe("https://vk.me/alain_rusin");
     expect([...vk.searchParams.keys()]).toEqual(["text"]);
   });

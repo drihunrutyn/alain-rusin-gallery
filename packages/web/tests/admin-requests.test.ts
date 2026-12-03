@@ -126,7 +126,7 @@ test("public snapshot excludes secrets and personal tables; publish endpoint doe
   await db.insert(adminSettings).values({ key: "password_hash", value: "NEVER_EXPORT_THIS" });
   const snapshot = await readPublicSnapshot();
   expect(JSON.stringify(snapshot)).not.toContain("NEVER_EXPORT_THIS");
-  expect(Object.keys(snapshot).sort()).toEqual(["artworks", "builtAt", "content", "profile", "rooms", "series"]);
+  expect(Object.keys(snapshot).sort()).toEqual(["artist", "artworks", "builtAt", "content", "profile", "rooms", "series"]);
   const r = await app.fetch(new Request("https://admin.example.test/api/rpc/management/rebuild", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: '{"json":{}}' }));
   expect(r.status).toBe(404);
 });
@@ -163,5 +163,21 @@ test("authenticated HTTP upload and typed CMS upload share the JPG contract", as
     expect(png.status).toBe(400);
   } finally {
     mock.mockRestore(); if (old === undefined) delete process.env.UPLOAD_GITHUB_TOKEN; else process.env.UPLOAD_GITHUB_TOKEN = old;
+  }
+});
+
+test("published artist profile is validated; prices stay private for sold and private works", async () => {
+  const { artistSettingKey, defaultArtistProfile } = await import("../src/shared/artist-profile");
+  const { db } = await import("../src/api/database");
+  const { adminSettings } = await import("../src/api/database/schema");
+  const profile = { ...defaultArtistProfile, name: "Имя из кабинета", hidden: "DO_NOT_EXPORT" };
+  await db.insert(adminSettings).values({ key: artistSettingKey, value: JSON.stringify(profile) });
+  for (const status of ["sold", "private", "available"] as const) {
+    const item = await admin.management.saveArtwork({ title: status, series: "aquatica", imageUrl: "/images/seeds/aquatika.jpg", status, price: 12345 });
+    const snapshot = await readPublicSnapshot();
+    expect(snapshot.artist?.name).toBe(profile.name);
+    expect(JSON.stringify(snapshot)).not.toContain("DO_NOT_EXPORT");
+    expect(snapshot.artworks.find(a => a.id === item.id)?.price).toBe(status === "available" ? 12345 : 0);
+    expect((await admin.management.artworks()).find(a => a.id === item.id)?.price).toBe(12345);
   }
 });

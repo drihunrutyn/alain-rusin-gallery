@@ -1,8 +1,8 @@
 import { Link, useLocation } from "wouter";
 import { ArrowUpRight, ArrowRight, Menu, X, Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
-import { statuses, contacts, money, award } from "../../shared/gallery";
-import { useSeries } from "../public-data";
+import { statuses, contacts, money } from "../../shared/gallery";
+import { useArtistProfile, usePublicData, useSeries } from "../public-data";
 import { client } from "../lib/api";
 import { adminSiteUrl, assetUrl, requestLinks } from "../lib/site";
 
@@ -177,8 +177,9 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 export function ArtworkCard({ item }: { item: Artwork }) {
   const series = useSeries().data;
+  const archived = item.status === "sold" || item.status === "private";
   return (
-    <Link to={`/artwork/${item.id}`} className="artwork-card">
+    <Link to={`/artwork/${item.id}`} className={`artwork-card${archived ? " is-archived" : ""}`}>
       <div className="artwork-image">
         <img src={assetUrl(item.imageUrl)} alt={item.title} loading="lazy" />
         <span className={`status ${item.status}`}>
@@ -195,7 +196,7 @@ export function ArtworkCard({ item }: { item: Artwork }) {
         <h3>{item.title}</h3>
         <div className="artwork-bottom">
           <span>{item.dimensions}</span>
-          <span>{money(item.price)}</span>
+          {!archived && <span>{money(item.price)}</span>}
         </div>
       </div>
     </Link>
@@ -224,10 +225,12 @@ export function ArchiveBanner() {
   );
 }
 export function AwardLine() {
+  const artist = useArtistProfile();
+  if (!artist.awardLine) return null;
   return (
     <div className="award-line container">
       <span className="award-symbol">✦</span>
-      <p>{award}</p>
+      <p>{artist.awardLine}</p>
       <span className="award-year">2025 / 2026</span>
     </div>
   );
@@ -243,15 +246,22 @@ export function RequestForm({
 }) {
   const [state, setState] = useState("");
   const [consent, setConsent] = useState(false);
-  function submit(e: FormEvent<HTMLFormElement>) {
+  const { profile } = usePublicData();
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!consent) return;
     const data = new FormData(e.currentTarget);
-    const links = requestLinks(artwork?.title || "", artwork?.dimensions || "", String(data.get("contact") || ""), String(data.get("name") || ""), `${action}\n${String(data.get("message") || "")}`);
+    if (data.get("website")) return;
+    const links = requestLinks(artwork?.title || "", artwork?.dimensions || "", String(data.get("contact") || ""), String(data.get("name") || ""), `${action}\n${String(data.get("message") || "")}`, profile.email);
     const button = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    if (button?.value === "vk") window.open(links.vk, "_blank", "noopener,noreferrer");
+    if (button?.value === "copy") {
+      try { await navigator.clipboard.writeText(links.body); setState("Текст заявки скопирован."); }
+      catch { setState("Не удалось скопировать текст. Выберите способ связи ниже."); }
+      return;
+    }
+    if (button?.value === "vk" || button?.value === "telegram" || button?.value === "whatsapp") window.open(links[button.value], "_blank", "noopener,noreferrer");
     else window.location.href = links.mail;
-    setState("Ссылка открыта. Отправьте сообщение в почтовом приложении или VK — сайт не отправляет и не сохраняет заявку.");
+    setState("Ссылка открыта. Отправьте сообщение самостоятельно — сайт не отправляет и не сохраняет заявку.");
   }
   return (
     <div className="request-panel">
@@ -313,6 +323,9 @@ export function RequestForm({
           <p className="muted small">Выберите способ связи. Сообщение нужно отправить самостоятельно.</p>
           <div className="form-actions">
             <button type="submit" name="channel" value="mail" className="button filled" disabled={!consent}>Почта <ArrowUpRight size={16} /></button>
+            <button type="submit" name="channel" value="telegram" className="button" disabled={!consent}>Telegram <ArrowUpRight size={16} /></button>
+            <button type="submit" name="channel" value="whatsapp" className="button" disabled={!consent}>WhatsApp <ArrowUpRight size={16} /></button>
+            <button type="submit" name="channel" value="copy" className="button" disabled={!consent}>Скопировать текст</button>
             <button type="submit" name="channel" value="vk" className="button" disabled={!consent}>ВКонтакте <ArrowUpRight size={16} /></button>
           </div>
         </form>

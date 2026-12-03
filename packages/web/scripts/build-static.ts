@@ -33,6 +33,7 @@ const imagePaths = new Set([
   ...snapshot.content.flatMap(c => [c.imageUrl, c.coverUrl]),
   ...snapshot.series.map(s => s.coverUrl),
   ...snapshot.rooms.map(r => r.imageUrl),
+  snapshot.artist?.portraitUrl || "",
 ].filter(Boolean));
 for (const image of imagePaths) await access(path.join(web, "public", image));
 // Do not destroy the previous successful out until the database snapshot validates.

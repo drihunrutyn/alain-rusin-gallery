@@ -5,13 +5,16 @@ export function assetUrl(value: string) {
   if (!value.startsWith("/") || value.startsWith("//") || (routerBase && value.startsWith(routerBase + "/"))) return value;
   return routerBase + value;
 }
-export function requestLinks(title: string, dimensions: string, contact: string, name = "", message = "") {
+export function requestLinks(title: string, dimensions: string, contact: string, name = "", message = "", email = "telnov.aleosch@yandex.ru") {
   const text = title
-    ? `Здравствуйте, Алексей! Меня интересует картина "${title}" (${dimensions}). Мой контакт: ${contact}`
+    ? `Здравствуйте, Алексей! Меня интересует картина "${title}" (${dimensions}).${contact ? ` Мой контакт: ${contact}` : ""}`
     : `Здравствуйте, Алексей! Мой контакт: ${contact}`;
   const body = text + (name ? `\nИмя: ${name}` : "") + (message ? `\n${message}` : "");
   return {
-    mail: `mailto:telnov.aleosch@yandex.ru?subject=${encodeURIComponent(title ? `Заявка на картину: ${title}` : "Запрос — Alain Rusin")}&body=${encodeURIComponent(body)}`,
+    body,
+    telegram: `https://t.me/alain_rusin?text=${encodeURIComponent(body)}`,
+    whatsapp: `https://wa.me/79247131704?text=${encodeURIComponent(body)}`,
+    mail: `mailto:${email}?subject=${encodeURIComponent(title ? `Заявка на картину: ${title}` : "Запрос — Alain Rusin")}&body=${encodeURIComponent(body)}`,
     vk: `https://vk.me/alain_rusin?text=${encodeURIComponent(body)}`,
   };
 }

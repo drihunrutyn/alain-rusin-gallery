@@ -1,10 +1,11 @@
-import { assetUrl } from "../lib/site";
-import { useEffect, useState } from "react";
-import { Link, useParams, useLocation } from "wouter";
-import { ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
-import { aboutText, statuses, contentTypes, money } from "../../shared/gallery";
+import { assetUrl, requestLinks } from "../lib/site";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useParams, useSearch } from "wouter";
+import { ArrowUpRight, SlidersHorizontal, X, Eye, Send, MessageCircle } from "lucide-react";
+import { statuses, contentTypes, money } from "../../shared/gallery";
+import { buyerAssurances } from "../../shared/artist-profile";
 import { privacyText } from "../../shared/privacy";
-import { useArtworks, useArtwork, useMedia, useSeries } from "../public-data";
+import { useArtworks, useArtwork, useMedia, useSeries, useArtistProfile } from "../public-data";
 import { EmbeddedMedia } from "../components/embedded-media";
 import {
   ArtworkCard,
@@ -20,21 +21,22 @@ import { PdfButton } from "../components/pdf-catalog";
 export function Gallery() {
   const works = useArtworks();
   const series = useSeries().data;
-  const [path] = useLocation();
+  const search = useSearch();
   const [selected, setSelected] = useState("");
   const [technique, setTechnique] = useState("");
   const [status, setStatus] = useState("");
   const [filters, setFilters] = useState(false);
   useEffect(() => {
-    setSelected(new URLSearchParams(window.location.search).get("series") || "");
-  }, [path]);
+    setSelected(new URLSearchParams(search).get("series") || "");
+  }, [search]);
+  const techniques = [...new Set(works.data.map(a => a.technique).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
   const filtered =
     works.data?.filter(
       (a) =>
         (!selected || a.series === selected) &&
-        (!technique || a.technique.includes(technique)) &&
+        (!technique || a.technique === technique) &&
         (!status || a.status === status),
-    ) ?? [];
+    ).sort((a, b) => Number(b.status === "available") - Number(a.status === "available"));
   return (
     <>
       <section className="container page-head">
@@ -69,6 +71,7 @@ export function Gallery() {
               </button>
             ))}
           </div>
+          <button type="button" className={`availability-toggle${status === "available" ? " active" : ""}`} aria-pressed={status === "available"} onClick={() => setStatus(status === "available" ? "" : "available")}>Только в наличии</button>
           <button
             className="text-link filter-button"
             onClick={() => setFilters(!filters)}
@@ -83,9 +86,7 @@ export function Gallery() {
               Техника
               <select value={technique} onChange={(e) => setTechnique(e.target.value)}>
                 <option value="">Все техники</option>
-                <option>Сухая пастель</option>
-                <option>Акрил</option>
-                <option>Смешанная техника</option>
+                {techniques.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </label>
             <label>
@@ -147,23 +148,52 @@ export function Gallery() {
 export function ArtworkPage() {
   const { id = "" } = useParams<{ id: string }>();
   const work = useArtwork(id);
+  const allWorks = useArtworks().data;
   const series = useSeries().data;
   const [modal, setModal] = useState("");
   const [room, setRoom] = useState(false);
+
+  useEffect(() => {
+    setRoom(false);
+    setModal("");
+  }, [id]);
+
   if (work.isLoading) return <Loading />;
   if (work.error || !work.data) return <NotFound />;
+
   const a = work.data;
-  const s = series.find((s) => s.slug === a.series);
+  const s = series.find((item) => item.slug === a.series);
+  const isArchived = a.status === "sold" || a.status === "private";
+  const related = allWorks
+    .filter((item) => item.series === a.series && item.id !== a.id)
+    .sort((x, y) => (x.status === "available" ? -1 : 1) - (y.status === "available" ? -1 : 1))
+    .slice(0, 4);
+
+  const quickLinks = requestLinks(a.title, a.dimensions, "");
+  const inquiry = isArchived ? "Запросить похожую работу" : "Запросить работу";
+
+  function toggleRoom() {
+    const next = !room;
+    setRoom(next);
+    if (next) {
+      setTimeout(() => {
+        document.getElementById("room-simulator")?.scrollIntoView({ behavior: "smooth" });
+      }, 60);
+    }
+  }
+
   return (
     <>
       <section className="container artwork-detail">
-        <Link to="/gallery" className="breadcrumb">
+        <Link to={s ? `/gallery?series=${s.slug}` : "/gallery"} className="breadcrumb">
           Каталог / {s?.title}
         </Link>
+
         <div className="detail-grid">
           <div className="detail-image">
-            <img src={assetUrl(a.imageUrl)} alt={a.title} />
+            <img src={assetUrl(a.imageUrl)} alt={a.title} referrerPolicy="no-referrer" />
           </div>
+
           <div className="detail-copy">
             <span className="eyebrow">
               {s?.title} · {a.year}
@@ -172,13 +202,15 @@ export function ArtworkPage() {
             <span className={`status inline ${a.status}`}>
               {statuses[a.status as keyof typeof statuses]}
             </span>
-            <p className="detail-description">{a.description}</p>
+
+            {a.description && <p className="detail-description">{a.description}</p>}
+
             <dl>
               {[
                 ["Техника", a.technique],
                 ["Размеры", a.dimensions],
-                ["Оформление", a.framing],
-                ["Год", a.year],
+                ["Оформление", a.framing || "По согласованию"],
+                ["Год", String(a.year)],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
@@ -186,60 +218,219 @@ export function ArtworkPage() {
                 </div>
               ))}
             </dl>
-            <p className="detail-price">{money(a.price)}</p>
-            <button className="button filled" onClick={() => setModal("Запросить работу")}>
-              Запросить работу <ArrowUpRight size={16} />
-            </button>
-            <button className="button" onClick={() => setRoom(!room)}>
-              Примерить в интерьер <ArrowUpRight size={16} />
-            </button>
+
+            {!isArchived && <p className="detail-price tabular-nums">{money(a.price)}</p>}
+
+            <div className="detail-actions">
+              <button
+                type="button"
+                className="button filled"
+                onClick={() => setModal(inquiry)}
+              >
+                {inquiry}{" "}
+                <ArrowUpRight size={16} />
+              </button>
+
+              <div className="detail-quick-channels">
+                <a href={quickLinks.telegram} target="_blank" rel="noreferrer" className="button">
+                  <Send size={14} /> Telegram
+                </a>
+                <a href={quickLinks.whatsapp} target="_blank" rel="noreferrer" className="button">
+                  <MessageCircle size={14} /> WhatsApp
+                </a>
+              </div>
+
+              <button type="button" className="button" onClick={toggleRoom}>
+                <Eye size={15} />{" "}
+                {room ? "Скрыть примерку в интерьер" : "Примерить в интерьер"}{" "}
+                <ArrowUpRight size={16} />
+              </button>
+            </div>
+
+            {!isArchived && <div className="detail-assurances">
+              {buyerAssurances.map((item) => (
+                <div key={item.title} className="assurance-item">
+                  <strong>{item.title}</strong>
+                  <span>{item.text}</span>
+                </div>
+              ))}
+            </div>}
           </div>
         </div>
-        {room && <RoomSimulator artwork={a} onRequest={() => setModal("Запросить работу")} />}
+
+        {room && (
+          <RoomSimulator artwork={a} onRequest={() => setModal(inquiry)} requestLabel={inquiry} />
+        )}
+
+        {related.length > 0 && (
+          <div className="related-section">
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">Из той же серии</span>
+                <h2>
+                  Работы серии <em>«{s?.title}»</em>
+                </h2>
+              </div>
+              <Link to={`/gallery?series=${a.series}`} className="text-link">
+                Вся серия <ArrowUpRight size={16} />
+              </Link>
+            </div>
+            <div className="artwork-grid">
+              {related.map((item) => (
+                <ArtworkCard key={item.id} item={item} />
+              ))}
+            </div>
+          </div>
+        )}
       </section>
+
       <ArchiveBanner />
       {modal && <RequestModal artwork={a} action={modal} onClose={() => setModal("")} />}
     </>
   );
 }
+
 export function About() {
   const [modal, setModal] = useState(false);
+  const artist = useArtistProfile();
+  const media = useMedia().data;
+  const pressAndExhibitions = useMemo(
+    () => media.filter((c) => c.type === "press" || c.type === "exhibition").slice(0, 6),
+    [media],
+  );
+
   return (
     <>
       <section className="container page-head">
         <span className="eyebrow">О художнике</span>
         <h1>
-          Алексей Русин
+          {artist.name}
           <br />
-          <em>Alain Rusin</em>
+          <em>{artist.latinName}</em>
         </h1>
       </section>
+
       <section className="container about-grid">
         <div className="about-photo">
-          <img src={assetUrl("/images/artist-portrait.jpg")}  alt="Алексей Русин" />
+          <img
+            src={assetUrl(artist.portraitUrl)}
+            alt={artist.name}
+            referrerPolicy="no-referrer"
+          />
         </div>
         <div className="prose">
-          {aboutText.split(/(?<=\.) /).map((p, i) => (
+          {artist.aboutParagraphs.map((p, i) => (
             <p key={i}>{p}</p>
           ))}
-          <a
-            href="https://www.behance.net/liveeasier"
-            target="_blank"
-            rel="noreferrer"
-            className="text-link"
-          >
-            Дизайн-портфолио на Behance <ArrowUpRight size={16} />
-          </a>
-          <button className="button" onClick={() => setModal(true)}>
-            Пригласить на просмотр <ArrowUpRight size={16} />
-          </button>
+          <div className="prose-actions">
+            <button type="button" className="button" onClick={() => setModal(true)}>
+              Пригласить на просмотр <ArrowUpRight size={16} />
+            </button>
+            {artist.behanceUrl && (
+              <a
+                href={artist.behanceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-link"
+              >
+                Дизайн-портфолио на Behance <ArrowUpRight size={16} />
+              </a>
+            )}
+          </div>
         </div>
       </section>
+
+      {artist.cvMilestones.length > 0 && <section className="container section border-top-section">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">CV · Выставочный опыт и премии</span>
+            <h2>
+              Выставки <em>и признание</em>
+            </h2>
+          </div>
+          <Link to="/media" className="text-link">
+            Выставки и пресса <ArrowUpRight size={16} />
+          </Link>
+        </div>
+        <div className="cv-timeline">
+          {artist.cvMilestones.map((item) => (
+            <div key={item.id} className="cv-row">
+              <span className="cv-year tabular-nums">{item.year}</span>
+              <div>
+                <strong>{item.title}</strong>
+                <p>{item.detail}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>}
+
+      {pressAndExhibitions.length > 0 && (
+        <section className="container section border-top-section">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">Отзывы, СМИ и хроника</span>
+              <h2>
+                Пресса <em>и отклики</em>
+              </h2>
+            </div>
+            <Link to="/media" className="text-link">
+              Все публикации <ArrowUpRight size={16} />
+            </Link>
+          </div>
+          <div className="press-highlights">
+            {pressAndExhibitions.map((item) => (
+              <article key={item.id} className="press-quote-card">
+                <span className="eyebrow">
+                  {contentTypes[item.type]}
+                  {item.location ? ` · ${item.location.trim()}` : ""}
+                  {item.eventDate ? ` · ${item.eventDate}` : ""}
+                </span>
+                <h3>{item.title}</h3>
+                {item.description && (
+                  <p>
+                    {item.description.length > 220
+                      ? item.description.slice(0, 220).trimEnd() + "…"
+                      : item.description}
+                  </p>
+                )}
+                {/^https?:\/\//i.test(item.link) && (
+                  <a href={item.link} target="_blank" rel="noreferrer" className="text-link">
+                    Читать материал <ArrowUpRight size={14} />
+                  </a>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {artist.materialHighlights.length > 0 && <section className="container section border-top-section">
+        <div className="section-heading">
+          <div>
+            <span className="eyebrow">Техника и сохранность</span>
+            <h2>
+              Материалы <em>и оформление</em>
+            </h2>
+          </div>
+        </div>
+        <div className="materials-grid">
+          {artist.materialHighlights.map((m, idx) => (
+            <article key={m.id} className="material-card">
+              <span className="eyebrow">0{idx + 1}</span>
+              <h3>{m.label}</h3>
+              <p>{m.detail}</p>
+            </article>
+          ))}
+        </div>
+      </section>}
+
       <ArchiveBanner />
       {modal && <RequestModal action="Пригласить на просмотр" onClose={() => setModal(false)} />}
     </>
   );
 }
+
 export function Media() {
   const data = useMedia();
   const [tab, setTab] = useState<keyof typeof contentTypes>("interview");
@@ -305,6 +496,11 @@ export function Media() {
 }
 export function B2B() {
   const [action, setAction] = useState("");
+  const artist = useArtistProfile();
+  const works = useArtworks().data;
+  const series = useSeries().data;
+  const availableCount = works.filter((w) => w.status === "available").length;
+
   return (
     <>
       <section className="container page-head">
@@ -315,12 +511,27 @@ export function B2B() {
           <em>и дизайнерам</em>
         </h1>
       </section>
+
+      {artist.curatorialStatement.length > 0 && <section className="container curatorial-block">
+        <div>
+          <span className="eyebrow">Curatorial Statement</span>
+          <h2>
+            Концепция <em>экспозиции</em>
+          </h2>
+        </div>
+        <div className="curatorial-copy">
+          {artist.curatorialStatement.map((p, idx) => (
+            <p key={idx}>{p}</p>
+          ))}
+        </div>
+      </section>}
+
       <section className="container b2b-section">
         <div className="b2b-list">
           {[
             [
               "Галереям и кураторам",
-              "выставочные проекты и актуальный кураторский каталог.",
+              "выставочные проекты, выставочное CV и актуальный кураторский каталог.",
               "Обсудить заказ",
             ],
             [
@@ -341,7 +552,7 @@ export function B2B() {
                 <p>
                   {title} — {text}
                 </p>
-                <button className="text-link" onClick={() => setAction(button)}>
+                <button type="button" className="text-link" onClick={() => setAction(button)}>
                   {button}
                   <ArrowUpRight size={16} />
                 </button>
@@ -349,15 +560,25 @@ export function B2B() {
             </article>
           ))}
         </div>
+
         <div className="pdf-panel">
           <span className="eyebrow">Alain Rusin</span>
           <h2>
             Каталог <em>работ</em>
           </h2>
-          <img src={assetUrl("/images/seeds/aquatika.jpg")}  alt="Акватика" loading="lazy" />
+          <p className="muted pdf-summary tabular-nums">
+            В PDF: {availableCount} работ в наличии · {series.length} серий{artist.cvMilestones.length > 0 ? " · CV и контакты" : " · Контакты"}
+          </p>
+          <img
+            src={assetUrl("/images/seeds/aquatika.jpg")}
+            alt="Акватика"
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
           <PdfButton />
         </div>
       </section>
+
       <section className="container section">
         <RequestForm action="Обсудить заказ" />
       </section>
@@ -366,6 +587,7 @@ export function B2B() {
     </>
   );
 }
+
 export function Privacy() {
   const [title, ...lines] = privacyText.split("\n");
   return (
