@@ -1,4 +1,5 @@
 import { Link, useLocation } from "wouter";
+import { publicSiteUrl } from "../lib/site";
 import { ArrowUpRight, ArrowRight, Menu, X, Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
 import { statuses, contacts, money, award } from "../../shared/gallery";
@@ -94,6 +95,8 @@ export function Footer() {
             Алексей Русин (Alain Rusin)
             <br />
             Санкт-Петербург
+            <br />
+            <a href={publicSiteUrl}>{new URL(publicSiteUrl).host}</a>
           </p>
         </div>
         <div>
@@ -227,7 +230,7 @@ export function AwardLine() {
     <div className="award-line container">
       <span className="award-symbol">✦</span>
       <p>{award}</p>
-      <span className="award-year">2025 / 2026</span>
+      <span className="award-year">2026</span>
     </div>
   );
 }

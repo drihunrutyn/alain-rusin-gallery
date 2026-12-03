@@ -14,9 +14,9 @@ export const contentTypes = {
   exhibition: "Выставки",
 };
 export const award =
-  "Алексей Русин (Alain Rusin) • Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж) • Номинант 2026";
+  "Лауреат премии «Золотой Трезини» 2026 (бронза, серебро, специальная номинация)";
 export const aboutText =
-  "Алексей Русин (Alain Rusin) — художник и средовой дизайнер, Санкт-Петербург. Мой путь — постоянный диалог двух миров: точного языка графики и эмоциональной стихии живописи. Пройдя через глубокое изучение реализма, я пришёл к собственной манере — абстрактному реализму: предмет узнаваем, но пропущен через призму личного впечатления, игры света и внутреннего чувства формы. Мои проводники — Николай Фешин и французские импрессионисты. Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж), номинант 2026, член Национального союза пастелистов (2026).";
+  `Алексей Русин (Alain Rusin) — художник и средовой дизайнер, Санкт-Петербург. Мой путь — постоянный диалог двух миров: точного языка графики и эмоциональной стихии живописи. Пройдя через глубокое изучение реализма, я пришёл к собственной манере — абстрактному реализму: предмет узнаваем, но пропущен через призму личного впечатления, игры света и внутреннего чувства формы. Мои проводники — Николай Фешин и французские импрессионисты. Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж). ${award}. Член Национального союза пастелистов (2026).`;
 export const contacts = [
   { label: "Telegram", detail: "@alain_rusin", href: "https://t.me/alain_rusin" },
   { label: "ВКонтакте", detail: "alain_rusin", href: "https://vk.com/alain_rusin" },
@@ -24,13 +24,19 @@ export const contacts = [
   { label: "Behance", detail: "liveeasier", href: "https://www.behance.net/liveeasier" },
   { label: "Artchive", detail: "alain_rusin", href: "https://artchive.ru/alain_rusin" },
 ];
+// Normalize numeric labels without altering words, notes or the artwork's actual measurements.
+export function formatDimensions(value: string): string {
+  return value.trim()
+    .replace(/(?<=\d)\s*[xх×]\s*(?=\d)/giu, "×")
+    .replace(/(?<=\d)\s*[cс][mм]\.?(?=$|[^\p{L}])/giu, " см");
+}
 export const artworkInput = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(300),
   series: z.string().min(1).max(100).regex(/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/),
   technique: z.string().max(500).default(""),
   year: z.number().int().min(1900).max(2100).default(2025),
-  dimensions: z.string().max(100).default(""),
+  dimensions: z.string().max(100).default("").transform(formatDimensions),
   framing: z.string().max(500).default(""),
   price: z.number().min(0).max(100000000).default(0),
   status: z.enum(["available", "reserved", "sold", "private"]).default("available"),

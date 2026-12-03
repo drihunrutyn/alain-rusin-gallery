@@ -27,18 +27,20 @@ export const aboutParagraphs = [
   "Мои художественные проводники — Николай Фешин и французские импрессионисты, соединявшие смелый, почти осязаемый мазок и штрих с тонкой драматургией воздуха и света.",
 ];
 
+const award2026 = {
+  id: "cv-2",
+  year: "2026",
+  title: "Лауреат премии «Золотой Трезини»",
+  detail: "Бронза, серебро, специальная номинация",
+};
+
 export const cvMilestones = [
+  award2026,
   {
     id: "cv-1",
     year: "2026",
     title: "Член Национального союза пастелистов",
     detail: "Профессиональное объединение художников-пастелистов России",
-  },
-  {
-    id: "cv-2",
-    year: "2026",
-    title: "Номинант международной премии «Золотой Трезини»",
-    detail: "Архитектурно-дизайнерский проект реконструкции музея Братскгэсстроя",
   },
   {
     id: "cv-3",
@@ -126,7 +128,27 @@ export const defaultArtistProfile: ArtistProfile = {
 
 export function readArtistProfile(value?: string): ArtistProfile {
   if (value) {
-    try { return artistInput.parse(JSON.parse(value)); } catch { /* Preserve the storefront if a stored draft is invalid. */ }
+    try {
+      const profile = artistInput.parse(JSON.parse(value));
+      const trezzini2026 = (row: ArtistProfile["cvMilestones"][number]) =>
+        row.year === "2026" && /золотой трезини/i.test(row.title);
+      const milestones = profile.cvMilestones.map(row =>
+        trezzini2026(row) && /^Номинант/i.test(row.title)
+          ? { ...award2026, id: row.id }
+          : row,
+      );
+      if (!milestones.some(trezzini2026) && milestones.length < 40) {
+        let id = "trezzini-2026";
+        while (milestones.some(row => row.id === id)) id += "-award";
+        milestones.unshift({ ...award2026, id });
+      }
+      const year = (value: string) => Number(value.match(/\d{4}/)?.[0] ?? 0);
+      return {
+        ...profile,
+        awardLine: profile.awardLine === "Алексей Русин (Alain Rusin) • Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж) • Номинант 2026" ? award : profile.awardLine,
+        cvMilestones: milestones.sort((a, b) => year(b.year) - year(a.year)),
+      };
+    } catch { /* Preserve the storefront if a stored draft is invalid. */ }
   }
   return defaultArtistProfile;
 }

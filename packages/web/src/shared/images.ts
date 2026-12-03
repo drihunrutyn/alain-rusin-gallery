@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { galleryOrigin } from "./site";
 export const MAX_JPEG_BYTES = 900 * 1024;
 export const MAX_IMAGE_EDGE = 2000;
 
@@ -8,7 +9,7 @@ export function isPublicImagePath(value: string): boolean {
     && !value.split("/").some(part => part === "." || part === "..");
 }
 
-export function pagesImageUrl(value: string, site = "https://drihunrutyn.github.io/alain-rusin-gallery"): string {
+export function pagesImageUrl(value: string, site = galleryOrigin): string {
   if (!isPublicImagePath(value)) throw new Error("Изображение должно быть JPG по пути /images/…");
   return site.replace(/\/$/, "") + value;
 }

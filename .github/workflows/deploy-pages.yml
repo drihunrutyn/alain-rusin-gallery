@@ -22,8 +22,8 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DATABASE_AUTH_TOKEN: ${{ secrets.DATABASE_AUTH_TOKEN }}
       APPLICATION_ID: ${{ vars.APPLICATION_ID }}
-      PAGES_BASE_PATH: /alain-rusin-gallery/
-      PUBLIC_SITE_URL: https://drihunrutyn.github.io/alain-rusin-gallery
+      VITE_BASE_PATH: "/"
+      PUBLIC_SITE_URL: https://a-rusin.ru
       ADMIN_SITE_URL: https://alain-rusin.onrender.com
     steps:
       - uses: actions/checkout@v4
@@ -82,6 +82,7 @@ jobs:
         if: steps.compare.outputs.changed == 'true'
         run: |
           bun run packages/web/scripts/build-static.ts --from-snapshot
+          test "$(cat out/CNAME)" = "a-rusin.ru"
           test -f out/index.html
           test -f out/privacy/index.html
           test ! -d out/admin

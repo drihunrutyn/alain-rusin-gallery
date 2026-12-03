@@ -3,6 +3,7 @@ import { db } from "./api/database";
 import { artworks } from "./api/database/schema";
 import { eq } from "drizzle-orm";
 import { session } from "./api/lib/security";
+import { galleryOrigin } from "./shared/site";
 import { routeMetadata } from "./shared/metadata";
 
 const dist = `${import.meta.dirname}/../dist`;
@@ -22,7 +23,7 @@ const server = Bun.serve({
           return Response.json({ error: "Unauthorized" }, { status: 401 });
         return app.fetch(request);
       }
-      const base = (process.env.WEBSITE_URL || url.origin).replace(/\/$/, "");
+      const base = galleryOrigin;
       if (path === "/robots.txt")
         return new Response(
           `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\nSitemap: ${base}/sitemap.xml\n`,
