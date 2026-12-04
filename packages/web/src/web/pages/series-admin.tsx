@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { client } from "../lib/api";
 import { useAdminSeries } from "../queries/gallery";
-import { seriesInput } from "../../shared/series";
+import { seriesInput, seriesSaveInput } from "../../shared/series";
 import { ImageUpload } from "../components/upload";
 import { Loading, ErrorMessage } from "../components/gallery-ui";
 
@@ -53,12 +53,12 @@ function SeriesEditor({ series, onClose, onSaved }: { series?: Series; onClose: 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const values = Object.fromEntries(new FormData(e.currentTarget));
     setPending(true); setError("");
-    try { await client.management.saveSeries(seriesInput.parse({ ...values, id: series?.id, slug: series?.slug || values.slug, coverUrl, sortOrder: Number(values.sortOrder), archived: values.archived === "on" })); await onSaved(); }
+    try { await client.management.saveSeries(seriesSaveInput.parse({ ...values, id: series?.id, slug: series?.slug, coverUrl, sortOrder: Number(values.sortOrder), archived: values.archived === "on" })); await onSaved(); }
     catch (e) { setError(message(e)); } finally { setPending(false); }
   }
   return <form className="admin-editor" onSubmit={submit}>
     <h2>{series ? "Редактировать серию" : "Добавить серию"}</h2><div className="editor-grid"><div className="editor-fields">
-      <label>Slug<input aria-label="Slug серии" name="slug" defaultValue={series?.slug} readOnly={!!series} required pattern="[a-z0-9]+([_-][a-z0-9]+)*" maxLength={100} /><small className="muted">Не меняется после создания: адреса остаются стабильными.</small></label>
+      {series ? <label>Slug<input aria-label="Slug серии" value={series.slug} readOnly /></label> : <small className="muted">Адрес создаётся из названия и после сохранения не меняется.</small>}
       <label>Название<input aria-label="Название серии" name="title" defaultValue={series?.title} required maxLength={300} /></label>
       <label>Описание<textarea aria-label="Описание серии" name="description" defaultValue={series?.description} maxLength={10000} rows={4} /></label>
       <label>Порядок<input aria-label="Порядок серии" name="sortOrder" type="number" min={0} max={100000} defaultValue={series?.sortOrder || 0} required /></label>

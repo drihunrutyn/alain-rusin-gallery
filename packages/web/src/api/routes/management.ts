@@ -1,17 +1,19 @@
 import { artistInput, artistSettingKey, readArtistProfile } from "../../shared/artist-profile";
 import { z } from "zod";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { db } from "../database";
 import * as t from "../database/schema";
 import { admin, settings, setSetting, validPassword } from "../lib/security";
-import { artworkInput, contentInput } from "../../shared/gallery";
+import { artworkInput, artworkSaveInput, contentInput } from "../../shared/gallery";
 import { series as seriesManagement } from "./series";
 import { resolveEmbed } from "../../shared/embed";
 import { automaticCover } from "../lib/repository-images";
 import { upload as repositoryUpload } from "./upload";
 import { imageInput } from "../../shared/images";
 import { storeRepositoryImage } from "../lib/remote-image-import";
+
+import { allocateSlug, catalogNumber } from "../../shared/catalog-identity";
 
 const itemId = z.object({ id: z.string().uuid() });
 function safeUrl(value: string) {
@@ -26,8 +28,8 @@ function safeUrl(value: string) {
 }
 export const management = {
   ...seriesManagement,
-  artworks: admin.handler(async () => (await db.select().from(t.artworks).orderBy(desc(t.artworks.createdAt))).map(a => ({ ...artworkInput.parse(a), id: a.id, createdAt: a.createdAt }))),
-  saveArtwork: admin.input(artworkInput).handler(async ({ input }) => {
+  artworks: admin.handler(async () => (await db.select().from(t.artworks).orderBy(desc(t.artworks.createdAt))).map(a => ({ ...a, ...artworkInput.parse(a), id: a.id, price: a.price }))),
+  saveArtwork: admin.input(artworkSaveInput).handler(async ({ input }) => {
     input.imageUrl = await storeRepositoryImage(input.imageUrl, `artwork-${input.id || crypto.randomUUID()}`);
     return db.transaction(async tx => {
     const { id, ...data } = input;
@@ -38,11 +40,14 @@ export const management = {
       if (!old || old.series !== s.slug) throw new ORPCError("BAD_REQUEST", { message: "Нельзя добавлять работы в архивную серию" });
     }
     if (id) {
-      const [row] = await tx.update(t.artworks).set(data).where(eq(t.artworks.id, id)).returning();
+      const [row] = await tx.update(t.artworks).set({ ...data, price: data.priceOnRequest ? 0 : data.price!, updatedAt: new Date().toISOString() }).where(eq(t.artworks.id, id)).returning();
       if (!row) throw new ORPCError("NOT_FOUND");
       return row;
     }
-    const [row] = await tx.insert(t.artworks).values(data).returning();
+    const slug = allocateSlug(data.title, new Set((await tx.select({ slug: t.artworks.slug }).from(t.artworks)).map(r => r.slug)));
+    const [counter] = await tx.insert(t.catalogCounters).values({ prefix: s.catalogPrefix, year: data.year, sequence: 1 })
+      .onConflictDoUpdate({ target: [t.catalogCounters.prefix, t.catalogCounters.year], set: { sequence: sql`${t.catalogCounters.sequence} + 1` } }).returning();
+    const [row] = await tx.insert(t.artworks).values({ ...data, slug, catalogNumber: catalogNumber(s.catalogPrefix, data.year, counter!.sequence), price: data.priceOnRequest ? 0 : data.price!, updatedAt: new Date().toISOString() }).returning();
     return row!;
     });
   }),
@@ -63,13 +68,14 @@ export const management = {
       const videoUrl = data.embedUrl || data.link;
       data.coverUrl = resolveEmbed(videoUrl).autoCover ? await automaticCover(recordId, videoUrl) : data.imageUrl;
     }
-    if (id) {
-      const [row] = await db.update(t.content).set(data).where(eq(t.content.id, id)).returning();
-      if (!row) throw new ORPCError("NOT_FOUND");
-      return row;
-    }
-    const [row] = await db.insert(t.content).values({ ...data, id: recordId }).returning();
-    return row!;
+    return db.transaction(async tx => {
+      const [old] = id ? await tx.select().from(t.content).where(eq(t.content.id, id)) : [];
+      if (id && !old) throw new ORPCError("NOT_FOUND");
+      const slug = old?.slug ?? (data.type === "article" ? allocateSlug(data.title, new Set((await tx.select({ slug: t.content.slug }).from(t.content)).flatMap(r => r.slug ? [r.slug] : []))) : null);
+      const value = { ...data, slug, body: data.type === "article" ? data.body : "", updatedAt: new Date().toISOString() };
+      const [row] = id ? await tx.update(t.content).set(value).where(eq(t.content.id, id)).returning() : await tx.insert(t.content).values({ ...value, id: recordId }).returning();
+      return row!;
+    });
   }),
   deleteContent: admin.input(itemId).handler(async ({ input }) => {
     await db.delete(t.content).where(eq(t.content.id, input.id));

@@ -2,7 +2,7 @@ import { Link, useLocation } from "wouter";
 import { publicSiteUrl } from "../lib/site";
 import { ArrowUpRight, ArrowRight, Menu, X, Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
-import { statuses, contacts, money, award } from "../../shared/gallery";
+import { statuses, contacts, artworkPrice, award } from "../../shared/gallery";
 import { useSeries } from "../queries/gallery";
 import { client } from "../lib/api";
 
@@ -51,7 +51,7 @@ export function Header() {
         </nav>
         <a
           className="header-contact"
-          href="https://t.me/alain_rusin"
+          href="https://t.me/a_rusin_ru"
           target="_blank"
           rel="noreferrer"
           aria-label="Написать в Telegram"
@@ -197,7 +197,7 @@ export function ArtworkCard({ item }: { item: Artwork }) {
         <h3>{item.title}</h3>
         <div className="artwork-bottom">
           <span>{item.dimensions}</span>
-          {item.status !== "sold" && item.status !== "private" && <span>{money(item.price)}</span>}
+          {artworkPrice(item) && <span>{artworkPrice(item)}</span>}
         </div>
       </div>
     </Link>

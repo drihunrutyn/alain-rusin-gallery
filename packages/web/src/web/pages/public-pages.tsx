@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useLocation } from "wouter";
 import { ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
-import { aboutText, statuses, contentTypes, money } from "../../shared/gallery";
+import { aboutText, statuses, contentTypes, artworkPrice } from "../../shared/gallery";
 import { privacyText } from "../../shared/privacy";
 import { useArtworks, useArtwork, useMedia, useSeries } from "../queries/gallery";
 import { EmbeddedMedia } from "../components/embedded-media";
@@ -178,6 +178,7 @@ export function ArtworkPage() {
               {[
                 ["Техника", a.technique],
                 ["Размеры", a.dimensions],
+                ["Кат. №", a.catalogNumber],
                 ["Оформление", a.framing],
                 ["Год", a.year],
               ].map(([label, value]) => (
@@ -187,7 +188,7 @@ export function ArtworkPage() {
                 </div>
               ))}
             </dl>
-            {a.status !== "sold" && a.status !== "private" && <p className="detail-price">{money(a.price)}</p>}
+            {artworkPrice(a) && <p className="detail-price">{artworkPrice(a)}</p>}
             <button className="button filled" onClick={() => setModal("Запросить работу")}>
               Запросить работу <ArrowUpRight size={16} />
             </button>

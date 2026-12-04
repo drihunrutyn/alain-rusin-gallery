@@ -87,8 +87,8 @@ const server = Bun.serve({
           url: base,
           jobTitle: "Художник и средовой дизайнер",
           sameAs: [
-            "https://t.me/alain_rusin",
-            "https://vk.com/alain_rusin",
+            "https://t.me/a_rusin_ru",
+            "https://vk.com/a_rusin_ru",
             "https://www.behance.net/liveeasier",
             "https://artchive.ru/alain_rusin",
           ],
