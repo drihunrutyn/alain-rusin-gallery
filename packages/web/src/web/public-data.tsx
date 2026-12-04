@@ -12,7 +12,7 @@ export const useArtworks = () => {
   const active = new Set(visibleSeries(data.series).map(s => s.slug));
   return result(data.artworks.filter(a => active.has(a.series)));
 };
-export const useArtwork = (id: string) => result(usePublicData().artworks.find(a => a.id === id));
+export const useArtwork = (id: string) => result(usePublicData().artworks.find(a => a.slug === id));
 export const useMedia = () => result(usePublicData().content);
 export const useRooms = () => result(usePublicData().rooms);
 

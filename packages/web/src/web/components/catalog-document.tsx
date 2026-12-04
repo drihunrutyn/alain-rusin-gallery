@@ -2,7 +2,7 @@ import { defaultArtistProfile, type ArtistProfile } from "../../shared/artist-pr
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import { catalogEmail } from "../../shared/site";
-import { contacts, formatDimensions, money } from "../../shared/gallery";
+import { award, contacts, formatDimensions, artworkPrice } from "../../shared/gallery";
 import { catalogOrder, visibleSeries, type SeriesData } from "../../shared/series";
 import type { Artwork } from "./gallery-ui";
 
@@ -65,7 +65,8 @@ export async function createCatalog(works: Artwork[], profile: { city: string },
         <Text style={style.title}>Каталог работ</Text>
         <Text style={{ textAlign: "center", fontSize: 15 }}>{new Date().getFullYear()}</Text>
         <View style={style.line} />
-        <Text style={{ ...style.small, textAlign: "center", marginTop: 15 }}>{artist.awardLine}</Text>
+        <Text style={{ ...style.small, textAlign: "center", marginTop: 15 }}>{award}</Text>
+        <Text style={{ ...style.small, textAlign: "center", marginTop: 12 }}>Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж).</Text>
         <Text style={{ ...style.small, textAlign: "center", marginTop: 20 }}>{profile.city}</Text>
       </Page>
       {(artist.curatorialStatement.length > 0 || artist.cvMilestones.length > 0) && <Page size="A4" style={style.page}>
@@ -100,7 +101,8 @@ export async function createCatalog(works: Artwork[], profile: { city: string },
               <Text style={style.value}>{value}</Text>
             </View>
           ))}
-          <Text style={style.price}>{money(a.price)}</Text>
+          <Text>Кат. № {a.catalogNumber}</Text>
+          {artworkPrice(a) && <Text style={style.price}>{artworkPrice(a)}</Text>}
           <View style={style.footer}>
             <Text>{artist.latinName.toUpperCase()}</Text>
             <Text render={({ pageNumber }) => String(pageNumber)} />

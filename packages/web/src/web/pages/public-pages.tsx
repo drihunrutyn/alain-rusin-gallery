@@ -1,8 +1,10 @@
+import { journalPath, seriesPath } from "../../shared/catalog-identity";
+import { PublicImage } from "../components/public-image";
 import { assetUrl, requestLinks } from "../lib/site";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { ArrowUpRight, SlidersHorizontal, X, Eye, Send, MessageCircle } from "lucide-react";
-import { statuses, contentTypes, money } from "../../shared/gallery";
+import { statuses, contentTypes, artworkPrice, artworkAlt } from "../../shared/gallery";
 import { buyerAssurances } from "../../shared/artist-profile";
 import { privacyText } from "../../shared/privacy";
 import { useArtworks, useArtwork, useMedia, useSeries, useArtistProfile } from "../public-data";
@@ -121,8 +123,8 @@ export function Gallery() {
           <ErrorMessage message="Не удалось загрузить каталог" />
         ) : filtered.length ? (
           <div className="artwork-grid">
-            {filtered.map((a) => (
-              <ArtworkCard key={a.id} item={a} />
+            {filtered.map((a, i) => (
+              <ArtworkCard key={a.id} item={a} eager={i < 3} />
             ))}
           </div>
         ) : (
@@ -166,8 +168,8 @@ export function ArtworkPage() {
   const isArchived = a.status === "sold" || a.status === "private";
   const related = allWorks
     .filter((item) => item.series === a.series && item.id !== a.id)
-    .sort((x, y) => (x.status === "available" ? -1 : 1) - (y.status === "available" ? -1 : 1))
-    .slice(0, 4);
+    .sort((x, y) => Number(y.status === "available") - Number(x.status === "available") || y.createdAt.localeCompare(x.createdAt) || x.id.localeCompare(y.id))
+    .slice(0, 3);
 
   const quickLinks = requestLinks(a.title, a.dimensions, "");
   const inquiry = isArchived ? "Запросить похожую работу" : "Запросить работу";
@@ -185,13 +187,11 @@ export function ArtworkPage() {
   return (
     <>
       <section className="container artwork-detail">
-        <Link to={s ? `/gallery?series=${s.slug}` : "/gallery"} className="breadcrumb">
-          Каталог / {s?.title}
-        </Link>
+        <nav className="breadcrumb" aria-label="Хлебные крошки"><Link to="/gallery/">Каталог</Link>{s && <> / <Link to={seriesPath(s.slug)}>{s.title}</Link></>} / <span aria-current="page">{a.title}</span></nav>
 
         <div className="detail-grid">
           <div className="detail-image">
-            <img src={assetUrl(a.imageUrl)} alt={a.title} referrerPolicy="no-referrer" />
+            <PublicImage src={a.imageUrl} alt={artworkAlt(a, s?.title ?? a.series)} referrerPolicy="no-referrer" fetchPriority="high" />
           </div>
 
           <div className="detail-copy">
@@ -209,6 +209,7 @@ export function ArtworkPage() {
               {[
                 ["Техника", a.technique],
                 ["Размеры", a.dimensions],
+                ["Кат. №", a.catalogNumber],
                 ["Оформление", a.framing || "По согласованию"],
                 ["Год", String(a.year)],
               ].map(([label, value]) => (
@@ -219,7 +220,7 @@ export function ArtworkPage() {
               ))}
             </dl>
 
-            {!isArchived && <p className="detail-price tabular-nums">{money(a.price)}</p>}
+            {artworkPrice(a) && <p className="detail-price tabular-nums">{artworkPrice(a)}</p>}
 
             <div className="detail-actions">
               <button
@@ -268,10 +269,10 @@ export function ArtworkPage() {
               <div>
                 <span className="eyebrow">Из той же серии</span>
                 <h2>
-                  Работы серии <em>«{s?.title}»</em>
+                  Другие работы серии <em>«{s?.title}»</em>
                 </h2>
               </div>
-              <Link to={`/gallery?series=${a.series}`} className="text-link">
+              <Link to={seriesPath(a.series)} className="text-link">
                 Вся серия <ArrowUpRight size={16} />
               </Link>
             </div>
@@ -466,13 +467,13 @@ export function Media() {
               ?.filter((c) => c.type === tab)
               .map((c) => (
                 <article key={c.id} className="media-card">
-                  {c.embedUrl ? <EmbeddedMedia url={c.embedUrl} title={c.title} cover={c.coverUrl} /> : c.coverUrl ? <img src={assetUrl(c.coverUrl)} alt={c.title} loading="lazy" /> : <div className="media-cover-placeholder"><span>ALAIN RUSIN</span><p>{c.title}</p></div>}
+                  {c.embedUrl ? <EmbeddedMedia url={c.embedUrl} title={c.title} cover={c.coverUrl} /> : c.coverUrl ? <PublicImage src={c.coverUrl} alt={c.title} loading="lazy" /> : <div className="media-cover-placeholder"><span>ALAIN RUSIN</span><p>{c.title}</p></div>}
                   <div>
                     <span className="eyebrow">
                       {contentTypes[tab]}
                       {c.eventDate && ` · ${c.eventDate}`}
                     </span>
-                    <h2>{c.title}</h2>
+                    <h2>{c.type === "article" && c.slug ? <Link to={journalPath(c.slug)}>{c.title}</Link> : c.title}</h2>
                     {c.description && <p>{c.description}</p>}
                     {c.location && <p className="muted">{c.location}</p>}
                     {c.link && (

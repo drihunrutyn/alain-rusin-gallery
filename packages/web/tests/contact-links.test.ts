@@ -12,6 +12,7 @@ describe("Native request links", () => {
     const links = requestLinks(title, dimensions, contact, name, message);
     const mail = new URL(links.mail);
     const vk = new URL(links.vk);
+    expect(mail.searchParams.get("body")).toContain("@a_rusin_ru");
     expect(mail.protocol).toBe("mailto:");
     expect(mail.pathname).toBe("telnov.aleosch@yandex.ru");
     expect(mail.searchParams.get("subject")).toBe(`Заявка на картину: ${title}`);
@@ -22,7 +23,7 @@ describe("Native request links", () => {
     }
     expect(new URL(links.telegram).searchParams.get("text")).toBe(links.body);
     expect(new URL(links.whatsapp).searchParams.get("text")).toBe(links.body);
-    expect(vk.origin + vk.pathname).toBe("https://vk.me/alain_rusin");
+    expect(vk.origin + vk.pathname).toBe("https://vk.me/a_rusin_ru");
     expect([...vk.searchParams.keys()]).toEqual(["text"]);
   });
   test("generic B2B requests do not contain undefined artwork data", () => {

@@ -1,3 +1,5 @@
+import { seriesPath } from "../../shared/catalog-identity";
+import { PublicImage } from "../components/public-image";
 import { assetUrl } from "../lib/site";
 import { Link } from "wouter";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
@@ -73,9 +75,9 @@ export default function Home() {
         </div>
         <div className="series-grid">
           {series.map((s, i) => (
-            <Link to={`/gallery?series=${s.slug}`} key={s.slug} className="series-card">
+            <Link to={seriesPath(s.slug)} key={s.slug} className="series-card">
               <div className={`series-image ${s.slug}`}>
-                {(s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl) && <img src={assetUrl(s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl || "")} alt={s.title} loading="lazy" />}
+                {(s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl) && <PublicImage src={s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl || ""} alt={s.title} loading="lazy" />}
                 <span className="series-number">{String(i + 1).padStart(2, "0")}</span>
               </div>
               <div className="series-title">
@@ -119,7 +121,7 @@ export default function Home() {
       </section>
       <section className="container artist-section section">
         <div className="artist-image">
-          <img src={assetUrl(artist.portraitUrl)} alt={artist.name} loading="lazy" />
+          <PublicImage src={artist.portraitUrl} alt={artist.name} loading="lazy" />
         </div>
         <div className="artist-copy">
           <span className="eyebrow">О художнике / 03</span>

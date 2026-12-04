@@ -30,10 +30,10 @@ export async function readPublicSnapshot(): Promise<PublicSnapshot> {
   publicImage(artist.portraitUrl);
   return {
     artist,
-    artworks: works.filter(a => active.has(a.series)).map(a => { publicImage(a.imageUrl); return { ...artworkInput.parse(a), price: a.status === "sold" || a.status === "private" ? 0 : a.price, id: a.id, createdAt: a.createdAt }; }),
-    content: media.map(c => { publicImage(c.imageUrl); publicImage(c.coverUrl); return { ...contentInput.parse(c), id: c.id, createdAt: c.createdAt }; }),
+    artworks: works.filter(a => active.has(a.series)).map(a => { publicImage(a.imageUrl); return { ...artworkInput.parse(a), price: a.status === "sold" || a.status === "private" || a.priceOnRequest ? 0 : a.price, id: a.id, slug: a.slug, catalogNumber: a.catalogNumber, createdAt: a.createdAt, updatedAt: a.updatedAt }; }),
+    content: media.map(c => { publicImage(c.imageUrl); publicImage(c.coverUrl); return { ...contentInput.parse(c), id: c.id, slug: c.slug, createdAt: c.createdAt, updatedAt: c.updatedAt }; }),
     rooms: rooms.map(r => { publicImage(r.imageUrl); return r; }),
-    series: series.map(s => { publicImage(s.coverUrl || ""); return { ...seriesInput.parse({ ...s, description: s.description || "", coverUrl: s.coverUrl || "" }), id: s.id, createdAt: s.createdAt }; }),
+    series: series.map(s => { publicImage(s.coverUrl || ""); return { ...seriesInput.parse({ ...s, description: s.description || "", coverUrl: s.coverUrl || "" }), id: s.id, createdAt: s.createdAt, updatedAt: s.updatedAt }; }),
     profile: { email: profile.email || "telnov.aleosch@yandex.ru", city: profile.city || "Санкт-Петербург" },
     builtAt: new Date().toISOString(),
   };

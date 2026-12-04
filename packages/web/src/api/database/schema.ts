@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, real, primaryKey } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 
 export const series = sqliteTable("series", {
@@ -9,6 +9,8 @@ export const series = sqliteTable("series", {
   coverUrl: text("cover_url"),
   sortOrder: integer("sort_order").notNull().default(0),
   archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  catalogPrefix: text("catalog_prefix").notNull().unique(),
+  updatedAt: text("updated_at").notNull().default(""),
   createdAt: integer("created_at").notNull().default(sql`(unixepoch())`),
 });
 
@@ -20,10 +22,18 @@ const createdAt = () =>
   text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString());
+export const catalogCounters = sqliteTable("catalog_counters", {
+  prefix: text("prefix").notNull(), year: integer("year").notNull(), sequence: integer("sequence").notNull(),
+}, t => [primaryKey({ columns: [t.prefix, t.year] })]);
+export const seriesPrefixes = sqliteTable("series_prefixes", { prefix: text("prefix").primaryKey() });
 export const artworks = sqliteTable("artworks", {
   id: id(),
   title: text("title").notNull(),
   series: text("series").notNull(),
+  slug: text("slug").notNull().unique(),
+  catalogNumber: text("catalog_number").notNull().unique(),
+  priceOnRequest: integer("price_on_request", { mode: "boolean" }).notNull().default(false),
+  updatedAt: text("updated_at").notNull().default(""),
   technique: text("technique").notNull().default(""),
   year: integer("year").notNull().default(2025),
   dimensions: text("dimensions").notNull().default(""),
@@ -47,6 +57,9 @@ export const requests = sqliteTable("requests", {
 });
 export const content = sqliteTable("content", {
   id: id(),
+  slug: text("slug").unique(),
+  body: text("body").notNull().default(""),
+  updatedAt: text("updated_at").notNull().default(""),
   type: text("type").notNull(),
   title: text("title").notNull(),
   description: text("description").notNull().default(""),

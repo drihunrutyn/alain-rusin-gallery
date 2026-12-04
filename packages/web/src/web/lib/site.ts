@@ -14,9 +14,9 @@ export function requestLinks(title: string, dimensions: string, contact: string,
   const body = text + (name ? `\nИмя: ${name}` : "") + (message ? `\n${message}` : "");
   return {
     body,
-    telegram: `https://t.me/alain_rusin?text=${encodeURIComponent(body)}`,
+    telegram: `https://t.me/a_rusin_ru?text=${encodeURIComponent(body)}`,
     whatsapp: `https://wa.me/79247131704?text=${encodeURIComponent(body)}`,
-    mail: `mailto:${email}?subject=${encodeURIComponent(title ? `Заявка на картину: ${title}` : "Запрос — Alain Rusin")}&body=${encodeURIComponent(body)}`,
-    vk: `https://vk.me/alain_rusin?text=${encodeURIComponent(body)}`,
+    mail: `mailto:${email}?subject=${encodeURIComponent(title ? `Заявка на картину: ${title}` : "Запрос — Alain Rusin")}&body=${encodeURIComponent(body + "\n\nАлексей Русин · @a_rusin_ru")}`,
+    vk: `https://vk.me/a_rusin_ru?text=${encodeURIComponent(body)}`,
   };
 }

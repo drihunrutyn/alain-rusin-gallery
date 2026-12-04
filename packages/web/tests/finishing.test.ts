@@ -65,8 +65,8 @@ test("custom-domain build keeps CNAME and uses the root Vite base", async () => 
 
 test("old measurement separators and mixed-alphabet centimetres normalize at catalog ingest", () => {
   for (const dimensions of ["21x30 cм", "21 X 30 cm", "21х30см", "21×30 см"]) {
-    const item = artworkInput.parse({ title: "Этюд", series: "aquatica", dimensions, imageUrl: "/images/seeds/aquatika.jpg" });
-    expect(item.dimensions).toBe("21×30 см");
+    expect(formatDimensions(dimensions)).toBe("21×30 см");
+    expect(artworkInput.safeParse({ title: "Этюд", series: "akvatika", dimensions, imageUrl: "/images/seeds/aquatika.jpg" }).success).toBe(dimensions === "21×30 см");
   }
   expect(formatDimensions("21,5 x 30,2 см (лист)")).toBe("21,5×30,2 см (лист)");
   expect(formatDimensions("30 x 40 мм")).toBe("30×40 мм");

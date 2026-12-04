@@ -8,5 +8,6 @@ export interface PublicSnapshot {
   rooms: { id: string; imageUrl: string; createdAt: string }[];
   profile: { email: string; city: string };
   artist?: ArtistProfile;
+  imageSizes?: Record<string, { width: number; height: number }>;
   builtAt: string;
 }

@@ -18,8 +18,8 @@ export const award =
 export const aboutText =
   `Алексей Русин (Alain Rusin) — художник и средовой дизайнер, Санкт-Петербург. Мой путь — постоянный диалог двух миров: точного языка графики и эмоциональной стихии живописи. Пройдя через глубокое изучение реализма, я пришёл к собственной манере — абстрактному реализму: предмет узнаваем, но пропущен через призму личного впечатления, игры света и внутреннего чувства формы. Мои проводники — Николай Фешин и французские импрессионисты. Лауреат архитектурной премии «Золотой Трезини» 2025 (серебро/золото, Эрмитаж). ${award}. Член Национального союза пастелистов (2026).`;
 export const contacts = [
-  { label: "Telegram", detail: "@alain_rusin", href: "https://t.me/alain_rusin" },
-  { label: "ВКонтакте", detail: "alain_rusin", href: "https://vk.com/alain_rusin" },
+  { label: "Telegram", detail: "@a_rusin_ru", href: "https://t.me/a_rusin_ru" },
+  { label: "ВКонтакте", detail: "a_rusin_ru", href: "https://vk.com/a_rusin_ru" },
   { label: "WhatsApp", detail: "+7 924 713-17-04", href: "https://wa.me/79247131704" },
   { label: "Behance", detail: "liveeasier", href: "https://www.behance.net/liveeasier" },
   { label: "Artchive", detail: "alain_rusin", href: "https://artchive.ru/alain_rusin" },
@@ -30,19 +30,26 @@ export function formatDimensions(value: string): string {
     .replace(/(?<=\d)\s*[xх×]\s*(?=\d)/giu, "×")
     .replace(/(?<=\d)\s*[cс][mм]\.?(?=$|[^\p{L}])/giu, " см");
 }
+export const dimensionsPattern = /^\d{1,3}×\d{1,3} см( \(по паспарту\))?$/;
+export const dimensionsError = "Укажите размер в формате 21×30 см или 21×30 см (по паспарту)";
+export const priceError = "Укажите целую цену от 0 ₽ или отметьте «Стоимость по запросу»";
 export const artworkInput = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1).max(300),
   series: z.string().min(1).max(100).regex(/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/),
   technique: z.string().max(500).default(""),
   year: z.number().int().min(1900).max(2100).default(2025),
-  dimensions: z.string().max(100).default("").transform(formatDimensions),
+  dimensions: z.string().regex(dimensionsPattern, dimensionsError),
   framing: z.string().max(500).default(""),
-  price: z.number().min(0).max(100000000).default(0),
+  price: z.number({ error: priceError }).int(priceError).min(0, priceError).max(100000000, priceError).optional(),
+  priceOnRequest: z.boolean().default(false),
   status: z.enum(["available", "reserved", "sold", "private"]).default("available"),
   description: z.string().max(10000).default(""),
   imageUrl: imageInput.refine(Boolean, "Нужно изображение"),
   isFeatured: z.boolean().default(false),
+});
+export const artworkSaveInput = artworkInput.superRefine((a, ctx) => {
+  if (a.price === undefined && !a.priceOnRequest) ctx.addIssue({ code: "custom", path: ["price"], message: priceError });
 });
 export const contentInput = z.object({
   id: z.string().uuid().optional(),
@@ -54,12 +61,19 @@ export const contentInput = z.object({
   imageUrl: imageInput.default(""),
   coverUrl: imageInput.default(""),
   location: z.string().max(300).default(""),
+  body: z.string().max(50000).default(""),
   eventDate: z.string().max(100).default(""),
 });
-export type ArtworkData = z.infer<typeof artworkInput> & { id: string; createdAt: string };
-export type ContentData = z.infer<typeof contentInput> & { id: string; createdAt: string };
-export const money = (price: number) =>
-  price ? new Intl.NumberFormat("ru-RU").format(price) + " ₽" : "Стоимость по запросу";
+export type ArtworkData = z.infer<typeof artworkInput> & { price: number; catalogNumber: string; id: string; slug: string; createdAt: string; updatedAt: string };
+export type ContentData = z.infer<typeof contentInput> & { id: string; slug: string | null; createdAt: string; updatedAt: string };
+export const money = (price: number) => new Intl.NumberFormat("ru-RU").format(price) + " ₽";
+export function artworkPrice(a: { price: number; priceOnRequest?: boolean; status?: string }) {
+  if (a.priceOnRequest) return "Стоимость по запросу";
+  if (a.status === "private" || a.status === "sold") return "";
+  return money(a.price);
+}
+export const artworkAlt = (a: { title: string; technique: string; dimensions: string }, series: string) =>
+  `${a.title} — ${a.technique}, ${a.dimensions}, серия ${series}, Алексей Русин`;
 export const seedArtworks = [
   {
     id: "00000000-0000-4000-8000-000000000001",

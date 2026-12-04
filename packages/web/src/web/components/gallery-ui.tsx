@@ -1,7 +1,9 @@
+import { artworkPath, seriesPath } from "../../shared/catalog-identity";
+import { PublicImage } from "./public-image";
 import { Link, useLocation } from "wouter";
 import { ArrowUpRight, ArrowRight, Menu, X, Check, LoaderCircle } from "lucide-react";
 import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "react";
-import { statuses, contacts, money } from "../../shared/gallery";
+import { statuses, contacts, artworkPrice, artworkAlt } from "../../shared/gallery";
 import { useArtistProfile, usePublicData, useSeries } from "../public-data";
 import { client } from "../lib/api";
 import { adminSiteUrl, assetUrl, publicSiteUrl, requestLinks } from "../lib/site";
@@ -33,6 +35,7 @@ export function Header() {
     ["/gallery", "Каталог"],
     ["/about", "О художнике"],
     ["/media", "Выставки и пресса"],
+    ["/journal/", "Журнал"],
     ["/b2b", "Для профессионалов"],
   ];
   return (
@@ -51,7 +54,7 @@ export function Header() {
         </nav>
         <a
           className="header-contact"
-          href="https://t.me/alain_rusin"
+          href="https://t.me/a_rusin_ru"
           target="_blank"
           rel="noreferrer"
           aria-label="Написать в Telegram"
@@ -71,6 +74,7 @@ export function Header() {
   );
 }
 export function Footer() {
+  const series = useSeries().data;
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState("");
@@ -100,6 +104,7 @@ export function Footer() {
           </p>
         </div>
         <div>
+          <nav aria-label="Серии" className="contact-links"><p className="eyebrow">Серии</p>{series.map(s => <Link key={s.id} to={seriesPath(s.slug)}>{s.title}</Link>)}</nav>
           <p className="eyebrow">Контакты</p>
           <div className="contact-links">
             {contacts.map((c) => (
@@ -177,13 +182,14 @@ export function Layout({ children }: { children: ReactNode }) {
     </>
   );
 }
-export function ArtworkCard({ item }: { item: Artwork }) {
+export function ArtworkCard({ item, eager = false }: { item: Artwork; eager?: boolean }) {
   const series = useSeries().data;
+  const seriesTitle = series.find(s => s.slug === item.series)?.title ?? item.series;
   const archived = item.status === "sold" || item.status === "private";
   return (
-    <Link to={`/artwork/${item.id}`} className={`artwork-card${archived ? " is-archived" : ""}`}>
+    <Link to={artworkPath(item.slug)} className={`artwork-card${archived ? " is-archived" : ""}`}>
       <div className="artwork-image">
-        <img src={assetUrl(item.imageUrl)} alt={item.title} loading="lazy" />
+        <PublicImage src={item.imageUrl} alt={artworkAlt(item, seriesTitle)} loading={eager ? "eager" : "lazy"} />
         <span className={`status ${item.status}`}>
           {statuses[item.status as keyof typeof statuses]}
         </span>
@@ -198,7 +204,7 @@ export function ArtworkCard({ item }: { item: Artwork }) {
         <h3>{item.title}</h3>
         <div className="artwork-bottom">
           <span>{item.dimensions}</span>
-          {!archived && <span>{money(item.price)}</span>}
+          {artworkPrice(item) && <span>{artworkPrice(item)}</span>}
         </div>
       </div>
     </Link>
@@ -328,7 +334,7 @@ export function RequestForm({
             <button type="submit" name="channel" value="telegram" className="button" disabled={!consent}>Telegram <ArrowUpRight size={16} /></button>
             <button type="submit" name="channel" value="whatsapp" className="button" disabled={!consent}>WhatsApp <ArrowUpRight size={16} /></button>
             <button type="submit" name="channel" value="copy" className="button" disabled={!consent}>Скопировать текст</button>
-            <button type="submit" name="channel" value="vk" className="button" disabled={!consent}>ВКонтакте <ArrowUpRight size={16} /></button>
+            <button type="submit" name="channel" value="vk" className="button" disabled={!consent}>Написать ВКонтакте <ArrowUpRight size={16} /></button>
           </div>
         </form>
     </div>

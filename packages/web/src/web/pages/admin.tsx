@@ -31,9 +31,9 @@ import {
 import {
   statuses,
   contentTypes,
-  artworkInput,
+  artworkSaveInput,
   contentInput,
-  money,
+  artworkPrice,
 } from "../../shared/gallery";
 import { Loading, ErrorMessage, type Artwork } from "../components/gallery-ui";
 import { ImageUpload } from "../components/upload";
@@ -365,7 +365,7 @@ function ArtworksAdmin() {
       data.data?.map((w) => (w.id === a.id ? { ...w, isFeatured: !w.isFeatured } : w)),
     );
     try {
-      await client.management.saveArtwork(artworkInput.parse({ ...a, isFeatured: !a.isFeatured }));
+      await client.management.saveArtwork(artworkSaveInput.parse({ ...a, isFeatured: !a.isFeatured }));
       setError(savedNotice());
       await qc.invalidateQueries();
     } catch (e) {
@@ -427,7 +427,7 @@ function ArtworksAdmin() {
                     </div>
                   </td>
                   <td>{series.find((s) => s.slug === a.series)?.title}</td>
-                  <td>{money(a.price)}</td>
+                  <td>{artworkPrice(a) || "—"}</td>
                   <td>{statuses[a.status as keyof typeof statuses]}</td>
                   <td>
                     <input
@@ -475,22 +475,30 @@ function ArtworkEditor({
   const series = (seriesQuery.data || []).filter(s => !s.archived || s.slug === artwork?.series);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [onRequest, setOnRequest] = useState(artwork?.priceOnRequest ?? false);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = formObject(e.currentTarget);
-    setPending(true);
     setError("");
-    try {
-      await client.management.saveArtwork(
-        artworkInput.parse({
+    const parsed = artworkSaveInput.safeParse({
           ...d,
           id: artwork?.id,
-          price: Number(d.price),
+          price: d.priceOnRequest === "on" || !String(d.price ?? "").trim() ? undefined : Number(d.price),
+          priceOnRequest: d.priceOnRequest === "on",
           year: Number(d.year),
           isFeatured: d.isFeatured === "on",
           imageUrl,
-        }),
-      );
+    });
+    if (!parsed.success) {
+      setFieldErrors(Object.fromEntries(parsed.error.issues.map(issue => [String(issue.path[0]), issue.message])));
+      if (parsed.error.issues.some(issue => !["dimensions", "price"].includes(String(issue.path[0])))) setError(parsed.error.issues[0]?.message || "Проверьте поля");
+      return;
+    }
+    setFieldErrors({});
+    setPending(true);
+    try {
+      await client.management.saveArtwork(parsed.data);
       await onSaved();
     } catch (err) {
       setError(errorText(err));
@@ -538,20 +546,25 @@ function ArtworkEditor({
           <div className="two-cols">
             <label>
               Размеры
-              <input aria-label="Размеры" name="dimensions" defaultValue={artwork?.dimensions} />
+              <input aria-label="Размеры" name="dimensions" defaultValue={artwork?.dimensions} placeholder="21×30 см" aria-invalid={!!fieldErrors.dimensions} aria-describedby={fieldErrors.dimensions ? "dimensions-error" : undefined} />
+              {fieldErrors.dimensions && <small id="dimensions-error" role="alert">{fieldErrors.dimensions}</small>}
             </label>
             <label>
               Цена, ₽
               <input
                 aria-label="Цена, ₽"
                 name="price"
-                type="number"
-                min="0"
-                step="1"
-                defaultValue={artwork?.price ?? 0}
+                inputMode="numeric"
+                disabled={onRequest}
+                aria-invalid={!!fieldErrors.price}
+                aria-describedby={fieldErrors.price ? "price-error" : undefined}
+                defaultValue={artwork && !artwork.priceOnRequest ? artwork.price : ""}
               />
+              {fieldErrors.price && !onRequest && <small id="price-error" role="alert">{fieldErrors.price}</small>}
             </label>
           </div>
+          <label className="consent"><input type="checkbox" name="priceOnRequest" checked={onRequest} onChange={e => setOnRequest(e.target.checked)} />Стоимость по запросу</label>
+          {artwork && <small className="muted">Кат. № {artwork.catalogNumber} · /artwork/{artwork.slug}/</small>}
           <label>
             Оформление
             <input aria-label="Оформление" name="framing" defaultValue={artwork?.framing} />
@@ -802,6 +815,7 @@ function ContentEditor({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const [editorType, setEditorType] = useState(item?.type ?? type);
   const [imageUrl, setImageUrl] = useState(item?.imageUrl || "");
   const [coverUrl, setCoverUrl] = useState(item?.coverUrl || "");
   const [videoUrl, setVideoUrl] = useState(item?.embedUrl || "");
@@ -826,7 +840,7 @@ function ContentEditor({
         <div className="editor-fields">
           <label>
             Тип
-            <select aria-label="Тип" name="type" defaultValue={item?.type ?? type}>
+            <select aria-label="Тип" name="type" value={editorType} onChange={e => setEditorType(e.target.value as keyof typeof contentTypes)}>
               {Object.entries(contentTypes).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
@@ -847,6 +861,7 @@ function ContentEditor({
               defaultValue={item?.description}
             />
           </label>
+          {editorType === "article" && <label>Текст для журнала (Markdown, необязательно)<textarea aria-label="Текст для журнала" name="body" rows={9} maxLength={50000} defaultValue={item?.body} /></label>}
           <label>
             Ссылка
             <input aria-label="Ссылка" name="link" type="url" defaultValue={item?.link} />
