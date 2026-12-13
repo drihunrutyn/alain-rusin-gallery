@@ -11,12 +11,24 @@ export async function validateJpeg(bytes: Uint8Array) {
     throw new Error("Нужен настоящий JPG размером до 2000 px");
 }
 
-export async function commitJpeg(bytes: Uint8Array, prefix = String(Date.now())) {
-  await validateJpeg(bytes);
-  const token = process.env.UPLOAD_GITHUB_TOKEN;
-  if (!token) throw new Error("UPLOAD_GITHUB_TOKEN не настроен на сервере");
+/**
+ * Candidate file names for a JPG. A prefix ending in ".jpg" is a semantic stem
+ * (e.g. "slug.jpg") and is used as-is; a content-hash suffix is only added as a
+ * fallback when that name is already taken by different bytes. Other prefixes
+ * keep the legacy "prefix-hash.jpg" form.
+ */
+export function jpegFileNames(bytes: Uint8Array, prefix = String(Date.now())): string[] {
   const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-  const name = `${prefix.replace(/[^A-Za-z0-9_-]/g, "-")}-${hash}.jpg`;
+  const clean = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  if (prefix.endsWith(".jpg")) {
+    const stem = clean(prefix.slice(0, -4));
+    if (!stem) return [`${hash}.jpg`];
+    return [`${stem}.jpg`, `${stem}-${hash}.jpg`];
+  }
+  return [`${clean(prefix) || "image"}-${hash}.jpg`];
+}
+
+async function putJpeg(name: string, bytes: Uint8Array, token: string): Promise<boolean> {
   const path = `packages/web/public/images/uploads/${name}`;
   const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" };
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -24,20 +36,30 @@ export async function commitJpeg(bytes: Uint8Array, prefix = String(Date.now()))
       method: "PUT", headers, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ message: `feat: publish JPG ${name}`, content: Buffer.from(bytes).toString("base64"), branch: "main" }),
     });
-    if (response.ok) return `/images/uploads/${name}`;
+    if (response.ok) return true;
     if ([409, 422].includes(response.status)) {
       // Retries are idempotent: an existing byte-identical file is already published.
       const existing = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?ref=main`, { headers, signal: AbortSignal.timeout(15000) });
       if (existing.ok) {
         const data = await existing.json() as { content?: string };
-        if (data.content && Buffer.from(data.content, "base64").equals(Buffer.from(bytes))) return `/images/uploads/${name}`;
-        throw new Error("Конфликт имени изображения в GitHub");
+        if (data.content && Buffer.from(data.content, "base64").equals(Buffer.from(bytes))) return true;
+        return false;
       }
       continue;
     }
     throw new Error(`GitHub не принял изображение (HTTP ${response.status})`);
   }
   throw new Error("GitHub занят параллельным коммитом. Повторите загрузку.");
+}
+
+export async function commitJpeg(bytes: Uint8Array, prefix = String(Date.now())) {
+  await validateJpeg(bytes);
+  const token = process.env.UPLOAD_GITHUB_TOKEN;
+  if (!token) throw new Error("UPLOAD_GITHUB_TOKEN не настроен на сервере");
+  for (const name of jpegFileNames(bytes, prefix)) {
+    if (await putJpeg(name, bytes, token)) return `/images/uploads/${name}`;
+  }
+  throw new Error("Конфликт имени изображения в GitHub");
 }
 
 async function coverBytes(url: string) {

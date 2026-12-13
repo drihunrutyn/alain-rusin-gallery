@@ -2332,3 +2332,20 @@ td {
 .artist-fields { padding: 0; border: 0; min-width: 0; }
 .artist-row { border-top: 1px solid #ffffff24; padding-top: 1rem; }
 .artist-fields button:disabled { opacity: .5; cursor: default; }
+
+/* adapted-by: runable — admin reorder, archive and multiphoto controls */
+.drag-handle { cursor: grab; touch-action: none; background: none; border: 0; padding: 4px; color: inherit; }
+.drag-handle:active { cursor: grabbing; }
+.drag-handle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.admin-page-heading + p { margin: 0 0 12px; }
+.table-wrap tr.dragging { background: rgba(0, 0, 0, 0.04); }
+.table-wrap tr.archived { opacity: 0.55; }
+.undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; padding: 10px 16px; background: #1d1d1d; color: #fff; border-radius: 6px; z-index: 50; }
+.undo-toast button { color: #fff; border-color: #fff; background: transparent; }
+.image-set { display: grid; gap: 10px; align-content: start; }
+.image-set h3 { margin: 0; }
+.image-thumbs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.image-thumbs li { display: grid; grid-template-columns: auto 64px 1fr auto; gap: 8px; align-items: center; }
+.image-thumbs li.dragging { opacity: 0.6; }
+.image-thumbs img { width: 64px; height: 64px; object-fit: cover; }
+.image-single img { width: 100%; max-height: 240px; object-fit: contain; }

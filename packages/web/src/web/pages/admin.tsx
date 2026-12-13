@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type Ref } from "react";
 import { Link, Redirect, useLocation, useSearch } from "wouter";
 import {
   LayoutDashboard,
@@ -14,6 +14,10 @@ import {
   ArrowUpRight,
   Eye,
   LockKeyhole,
+  GripVertical,
+  Archive,
+  RotateCcw,
+  Star,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { client } from "../lib/api";
@@ -35,6 +39,7 @@ import {
   contentInput,
   artworkPrice,
 } from "../../shared/gallery";
+import { isReservationExpired, statusLabel } from "../../shared/sort"; // adapted-by: runable
 import { Loading, ErrorMessage, type Artwork } from "../components/gallery-ui";
 import { ImageUpload } from "../components/upload";
 import { EmbeddedMedia } from "../components/embedded-media";
@@ -333,6 +338,97 @@ function Dashboard() {
     </>
   );
 }
+// adapted-by: runable — admin features (reorder, archive, status, multiphoto) written from scratch for main.
+type ImageKind = "main" | "detail" | "frame" | "scale";
+type ImageItem = { id: string; url: string; kind: ImageKind; alt: string };
+const imageKinds: Record<ImageKind, string> = { main: "Основное", detail: "Деталь", frame: "В раме", scale: "Масштаб" };
+const MAX_IMAGES = 5;
+const UNDO_MS = 6000;
+
+function movedList<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item!);
+  return next;
+}
+const sameOrder = (a: { id: string }[], b: { id: string }[]) => a.length === b.length && a.every((x, i) => x.id === b[i]!.id);
+
+// Pointer drag by handle + keyboard shift (alt+arrows). Positions are tracked synchronously so fast
+// pointer events never read a stale order.
+function useSortable<T extends { id: string }>(
+  items: T[],
+  onPreview: (next: T[]) => void,
+  onCommit: (next: T[], previous: T[]) => void,
+) {
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const cbs = useRef({ onPreview, onCommit });
+  cbs.current = { onPreview, onCommit };
+  const els = useRef(new Map<string, HTMLElement>());
+  const latest = useRef<T[]>(items);
+  const session = useRef<{ previous: T[]; working: T[] } | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  if (!session.current) latest.current = items;
+
+  const place = (next: T[]) => {
+    latest.current = next;
+    if (session.current) session.current.working = next;
+    cbs.current.onPreview(next);
+  };
+  const shift = (id: string, delta: number) => {
+    const list = latest.current;
+    const from = list.findIndex((x) => x.id === id);
+    const to = from + delta;
+    if (from < 0 || to < 0 || to >= list.length) return;
+    const next = movedList(list, from, to);
+    latest.current = next;
+    cbs.current.onPreview(next);
+    cbs.current.onCommit(next, list);
+  };
+  const startDrag = (id: string, e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const previous = latest.current;
+    session.current = { previous, working: previous };
+    setDraggingId(id);
+    const move = (ev: PointerEvent) => {
+      const s = session.current;
+      if (!s) return;
+      const list = s.working;
+      const from = list.findIndex((x) => x.id === id);
+      let to = list.length - 1;
+      for (let i = 0; i < list.length; i++) {
+        const el = els.current.get(list[i]!.id);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) { to = i; break; }
+      }
+      if (from >= 0 && to !== from) place(movedList(list, from, to));
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      const s = session.current;
+      session.current = null;
+      setDraggingId(null);
+      if (s && !sameOrder(s.working, s.previous)) cbs.current.onCommit(s.working, s.previous);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+  const register = (id: string) => (el: HTMLElement | null) => {
+    if (el) els.current.set(id, el);
+    else els.current.delete(id);
+  };
+  return { startDrag, shift, register, draggingId };
+}
+
+const sortByOrder = (list: Artwork[]) =>
+  [...list].sort((a, b) => (a.manualOrder ?? Number.POSITIVE_INFINITY) - (b.manualOrder ?? Number.POSITIVE_INFINITY));
+const effectiveArtwork = (a: Artwork) => (isReservationExpired(a) ? { ...a, status: "available", reservedUntil: null } : a);
+
 function ArtworksAdmin() {
   const data = useAdminWorks(true);
   const series = useAdminSeries().data || [];
@@ -340,11 +436,58 @@ function ArtworksAdmin() {
   const [edit, setEdit] = useState<Artwork | "new" | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [rows, setRows] = useState<Artwork[]>([]);
+  const [undo, setUndo] = useState<{ message: string; previous: Artwork[] } | null>(null);
+
+  useEffect(() => {
+    if (data.data) setRows(sortByOrder(data.data));
+  }, [data.data]);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = window.setTimeout(() => setUndo(null), UNDO_MS);
+    return () => window.clearTimeout(timer);
+  }, [undo]);
+
+  async function persistOrder(next: Artwork[], previous: Artwork[], message: string, undoable = true) {
+    setRows(next);
+    setError("");
+    setUndo(undoable ? { message, previous } : null);
+    try {
+      await client.management.saveOrder({ ids: next.map((a) => a.id) });
+      await qc.invalidateQueries();
+    } catch (e) {
+      setRows(previous);
+      setUndo(null);
+      setError(errorText(e));
+    }
+  }
+  const sortable = useSortable(
+    rows,
+    setRows,
+    (next, previous) => void persistOrder(next as Artwork[], previous as Artwork[], "Порядок изменён"),
+  );
+
   async function remove(id: string) {
     if (!window.confirm("Удалить работу из каталога?")) return;
     setBusy(id);
     try {
       await client.management.deleteArtwork({ id });
+      await qc.invalidateQueries();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  async function archive(a: Artwork) {
+    const archiving = !a.archived;
+    const question = archiving
+      ? `Архивировать «${a.title}»? Работа исчезнет с сайта (страница ответит 404). Вернуть можно в любой момент.`
+      : `Вернуть «${a.title}» в каталог?`;
+    if (!window.confirm(question)) return;
+    setBusy(a.id);
+    try {
+      await client.management.setArchived({ id: a.id, archived: archiving });
       await qc.invalidateQueries();
     } catch (e) {
       setError(errorText(e));
@@ -368,6 +511,11 @@ function ArtworksAdmin() {
     } finally {
       setBusy("");
     }
+  }
+  function undoLast() {
+    if (!undo) return;
+    const current = rows;
+    void persistOrder(undo.previous, current, "", false);
   }
   return (
     <>
@@ -393,65 +541,207 @@ function ArtworksAdmin() {
       ) : data.error ? (
         <ErrorMessage message="Не удалось загрузить работы" />
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Работа</th>
-                <th>Серия</th>
-                <th>Цена</th>
-                <th>Статус</th>
-                <th>На главной</th>
-                <th>Действия</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.data?.map((a) => (
-                <tr key={a.id}>
-                  <td>
-                    <div className="table-art">
-                      <img src={assetUrl(a.imageUrl)} alt={a.title} />
-                      <span>
-                        {a.title}
-                        <small>
-                          {a.year} · {a.dimensions}
-                        </small>
-                      </span>
-                    </div>
-                  </td>
-                  <td>{series.find((s) => s.slug === a.series)?.title}</td>
-                  <td>{artworkPrice(a) || "—"}</td>
-                  <td>{statuses[a.status as keyof typeof statuses]}</td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={a.isFeatured}
-                      onChange={() => void featured(a)}
-                      disabled={busy === a.id}
-                      aria-label={`${a.title} — на главной`}
-                    />
-                  </td>
-                  <td>
-                    <div className="table-actions">
-                      <button aria-label={`Редактировать ${a.title}`} onClick={() => setEdit(a)}>
-                        <Pencil size={16} />
-                      </button>
-                      <button
-                        aria-label={`Удалить ${a.title}`}
-                        disabled={busy === a.id}
-                        onClick={() => void remove(a.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
+        <>
+          <p className="muted small">
+            Перетаскивайте строку за маркер ⋮⋮ или выберите маркер и нажмите Alt + стрелку вверх/вниз.
+            Порядок влияет на сортировку «Рекомендуемый».
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th aria-label="Порядок" />
+                  <th>Работа</th>
+                  <th>Серия</th>
+                  <th>Цена</th>
+                  <th>Статус</th>
+                  <th>На главной</th>
+                  <th>Действия</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((raw, index) => {
+                  const a = effectiveArtwork(raw);
+                  return (
+                    <tr
+                      key={a.id}
+                      ref={sortable.register(a.id) as unknown as Ref<HTMLTableRowElement>}
+                      className={[sortable.draggingId === a.id ? "dragging" : "", a.archived ? "archived" : ""].join(" ").trim()}
+                    >
+                      <td>
+                        <button
+                          type="button"
+                          className="drag-handle"
+                          aria-label={`Переместить ${a.title}. Alt + стрелки для перемещения`}
+                          onPointerDown={(e) => sortable.startDrag(a.id, e)}
+                          onKeyDown={(e) => {
+                            if (!e.altKey) return;
+                            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                              e.preventDefault();
+                              sortable.shift(a.id, e.key === "ArrowUp" ? -1 : 1);
+                            }
+                          }}
+                        >
+                          <GripVertical size={16} />
+                        </button>
+                      </td>
+                      <td>
+                        <div className="table-art">
+                          <img src={assetUrl(a.imageUrl)} alt={a.title} />
+                          <span>
+                            {a.title}
+                            <small>
+                              {a.year} · {a.dimensions}
+                              {a.archived && " · в архиве"}
+                            </small>
+                          </span>
+                        </div>
+                      </td>
+                      <td>{series.find((s) => s.slug === a.series)?.title}</td>
+                      <td>{artworkPrice(a) || "—"}</td>
+                      <td>{statusLabel(a.status, a.reservedUntil)}</td>
+                      <td>
+                        <input
+                          type="checkbox"
+                          checked={a.isFeatured}
+                          onChange={() => void featured(raw)}
+                          disabled={busy === a.id}
+                          aria-label={`${a.title} — на главной`}
+                        />
+                      </td>
+                      <td>
+                        <div className="table-actions">
+                          <button aria-label={`Редактировать ${a.title}`} onClick={() => setEdit(raw)}>
+                            <Pencil size={16} />
+                          </button>
+                          <button
+                            aria-label={`${a.archived ? "Вернуть" : "Архивировать"} ${a.title}`}
+                            disabled={busy === a.id}
+                            onClick={() => void archive(raw)}
+                          >
+                            {a.archived ? <RotateCcw size={16} /> : <Archive size={16} />}
+                          </button>
+                          <button
+                            aria-label={`Удалить ${a.title}`}
+                            disabled={busy === a.id}
+                            onClick={() => void remove(a.id)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {undo && (
+        <div className="undo-toast" role="status">
+          <span>{undo.message}</span>
+          <button type="button" className="small-button" onClick={undoLast}>
+            Отменить
+          </button>
         </div>
       )}
     </>
+  );
+}
+function imageSetFrom(artwork?: Artwork): ImageItem[] {
+  const source = artwork?.images?.length
+    ? artwork.images
+    : artwork?.imageUrl
+      ? [{ url: artwork.imageUrl, kind: "main" as const, alt: "" }]
+      : [];
+  return source.map((img, i) => ({ id: `${i}-${img.url}`, url: img.url, kind: img.kind, alt: img.alt ?? "" }));
+}
+function ImageSetEditor({ images, onChange }: { images: ImageItem[]; onChange: (next: ImageItem[]) => void }) {
+  const [adding, setAdding] = useState(0);
+  const [imageError, setImageError] = useState("");
+  const sortable = useSortable(images, onChange, () => undefined);
+  const ensureMain = (list: ImageItem[]) => {
+    if (!list.length) return list;
+    const mainIndex = list.findIndex((img) => img.kind === "main");
+    if (mainIndex === -1) return list.map((img, i) => (i === 0 ? { ...img, kind: "main" as const } : img));
+    return list.map((img, i) => (i !== mainIndex && img.kind === "main" ? { ...img, kind: "detail" as const } : img));
+  };
+  function add(url: string) {
+    if (!url) return;
+    if (images.length >= MAX_IMAGES) return setImageError(`Не больше ${MAX_IMAGES} фотографий`);
+    setImageError("");
+    onChange(ensureMain([...images, { id: crypto.randomUUID(), url, kind: images.length ? "detail" : "main", alt: "" }]));
+    setAdding((n) => n + 1);
+  }
+  function makeMain(id: string) {
+    const target = images.find((img) => img.id === id);
+    if (!target) return;
+    const rest = images.filter((img) => img.id !== id).map((img) => (img.kind === "main" ? { ...img, kind: "detail" as const } : img));
+    onChange([{ ...target, kind: "main" }, ...rest]);
+  }
+  function remove(id: string) {
+    onChange(ensureMain(images.filter((img) => img.id !== id)));
+  }
+  function setKind(id: string, kind: ImageKind) {
+    onChange(ensureMain(images.map((img) => (img.id === id ? { ...img, kind } : img.kind === "main" && kind === "main" ? { ...img, kind: "detail" as const } : img))));
+  }
+  return (
+    <div className="image-set">
+      <h3>Фотографии ({images.length}/{MAX_IMAGES})</h3>
+      {images.length > 1 && (
+        <ol className="image-thumbs" aria-label="Порядок фотографий">
+          {images.map((img, index) => (
+            <li
+              key={img.id}
+              ref={sortable.register(img.id) as unknown as Ref<HTMLLIElement>}
+              className={sortable.draggingId === img.id ? "dragging" : ""}
+            >
+              <button
+                type="button"
+                className="drag-handle"
+                aria-label={`Переместить фото ${index + 1}. Alt + стрелки для перемещения`}
+                onPointerDown={(e) => sortable.startDrag(img.id, e)}
+                onKeyDown={(e) => {
+                  if (!e.altKey) return;
+                  if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "ArrowRight" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    const delta = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+                    sortable.shift(img.id, delta);
+                  }
+                }}
+              >
+                <GripVertical size={14} />
+              </button>
+              <img src={assetUrl(img.url)} alt={img.alt || `Фото ${index + 1}`} />
+              <select aria-label={`Тип фото ${index + 1}`} value={img.kind} onChange={(e) => setKind(img.id, e.target.value as ImageKind)}>
+                {Object.entries(imageKinds).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+              <div className="table-actions">
+                <button type="button" aria-label={`Сделать основным фото ${index + 1}`} disabled={img.kind === "main"} onClick={() => makeMain(img.id)}>
+                  <Star size={14} />
+                </button>
+                <button type="button" aria-label={`Удалить фото ${index + 1}`} onClick={() => remove(img.id)}>
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {images.length === 1 && (
+        <div className="image-single">
+          <img src={assetUrl(images[0]!.url)} alt={images[0]!.alt || "Основное фото"} />
+          <button type="button" className="small-button" onClick={() => remove(images[0]!.id)}>Удалить фото</button>
+        </div>
+      )}
+      {images.length < MAX_IMAGES && (
+        <ImageUpload key={adding} value="" onChange={add} />
+      )}
+      {imageError && <ErrorMessage message={imageError} />}
+    </div>
   );
 }
 function ArtworkEditor({
@@ -463,17 +753,22 @@ function ArtworkEditor({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
-  const [imageUrl, setImageUrl] = useState(artwork?.imageUrl ?? "");
+  const [images, setImages] = useState<ImageItem[]>(() => imageSetFrom(artwork));
   const seriesQuery = useAdminSeries();
   const series = (seriesQuery.data || []).filter(s => !s.archived || s.slug === artwork?.series);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [onRequest, setOnRequest] = useState(artwork?.priceOnRequest ?? false);
+  const initialStatus = artwork && isReservationExpired(artwork) ? "available" : artwork?.status ?? "available";
+  const [status, setStatus] = useState(initialStatus);
+  const [reservedUntil, setReservedUntil] = useState(artwork && !isReservationExpired(artwork) ? artwork.reservedUntil ?? "" : "");
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const d = formObject(e.currentTarget);
     setError("");
+    const main = images.find((img) => img.kind === "main") ?? images[0];
+    if (!main) return setError("Добавьте хотя бы одну фотографию");
     const parsed = artworkSaveInput.safeParse({
           ...d,
           id: artwork?.id,
@@ -481,13 +776,19 @@ function ArtworkEditor({
           priceOnRequest: d.priceOnRequest === "on",
           year: Number(d.year),
           isFeatured: d.isFeatured === "on",
-          imageUrl,
+          status,
+          reservedUntil: status === "reserved" && reservedUntil ? reservedUntil : null,
+          archived: artwork?.archived ?? false,
+          manualOrder: artwork?.manualOrder ?? undefined,
+          imageUrl: main.url,
+          images: images.map(({ url, kind, alt }) => ({ url, kind, alt })),
     });
     if (!parsed.success) {
       setFieldErrors(Object.fromEntries(parsed.error.issues.map(issue => [String(issue.path[0]), issue.message])));
       if (parsed.error.issues.some(issue => !["dimensions", "price"].includes(String(issue.path[0])))) setError(parsed.error.issues[0]?.message || "Проверьте поля");
       return;
     }
+    if (status === "reserved" && !reservedUntil) return setError("Укажите срок брони");
     setFieldErrors({});
     setPending(true);
     try {
@@ -562,16 +863,25 @@ function ArtworkEditor({
             Оформление
             <input aria-label="Оформление" name="framing" defaultValue={artwork?.framing} />
           </label>
-          <label>
-            Статус
-            <select aria-label="Статус" name="status" defaultValue={artwork?.status ?? "available"}>
-              {Object.entries(statuses).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="two-cols">
+            <label>
+              Статус
+              <select aria-label="Статус" name="status" value={status} onChange={(e) => setStatus(e.target.value)}>
+                {Object.entries(statuses).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {status === "reserved" && (
+              <label>
+                Бронь до
+                <input aria-label="Бронь до" name="reservedUntil" type="date" value={reservedUntil} onChange={(e) => setReservedUntil(e.target.value)} required />
+                <small className="muted">После этой даты работа снова станет «В наличии».</small>
+              </label>
+            )}
+          </div>
           <label>
             Описание
             <textarea
@@ -591,11 +901,11 @@ function ArtworkEditor({
             <span>Показывать на главной</span>
           </label>
         </div>
-        <ImageUpload value={imageUrl} onChange={setImageUrl} />
+        <ImageSetEditor images={images} onChange={setImages} />
       </div>
       {error && <ErrorMessage message={error} />}
       <div className="form-actions">
-        <button className="button filled" disabled={pending || !imageUrl || seriesQuery.isLoading || !series.length}>
+        <button className="button filled" disabled={pending || !images.length || seriesQuery.isLoading || !series.length}>
           {pending ? "Сохранение…" : "Сохранить"}
         </button>
         <button type="button" className="button" onClick={onClose}>

@@ -1,6 +1,6 @@
 import { artistInput, artistSettingKey, readArtistProfile } from "../../shared/artist-profile";
 import { z } from "zod";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, asc, sql, max } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { db } from "../database";
 import * as t from "../database/schema";
@@ -14,6 +14,7 @@ import { imageInput } from "../../shared/images";
 import { storeRepositoryImage } from "../lib/remote-image-import";
 
 import { allocateSlug, catalogNumber } from "../../shared/catalog-identity";
+import { artworkRow } from "../lib/artwork-row"; // adapted-by: runable
 
 const itemId = z.object({ id: z.string().uuid() });
 function safeUrl(value: string) {
@@ -28,11 +29,15 @@ function safeUrl(value: string) {
 }
 export const management = {
   ...seriesManagement,
-  artworks: admin.handler(async () => (await db.select().from(t.artworks).orderBy(desc(t.artworks.createdAt))).map(a => ({ ...a, ...artworkInput.parse(a), id: a.id, price: a.price }))),
+  artworks: admin.handler(async () => (await db.select().from(t.artworks).orderBy(asc(t.artworks.manualOrder), desc(t.artworks.createdAt))).map(a => ({ ...a, ...artworkInput.parse(artworkRow(a)), id: a.id, price: a.price }))),
   saveArtwork: admin.input(artworkSaveInput).handler(async ({ input }) => {
-    input.imageUrl = await storeRepositoryImage(input.imageUrl, `artwork-${input.id || crypto.randomUUID()}`);
+    const base = `artwork-${input.id || crypto.randomUUID()}`;
+    input.imageUrl = await storeRepositoryImage(input.imageUrl, base);
+    input.images = await Promise.all(input.images.map(async (img, i) => ({ ...img, url: await storeRepositoryImage(img.url, `${base}-${i + 1}`) })));
+    if (input.images.length) input.imageUrl = (input.images.find(img => img.kind === "main") ?? input.images[0]!).url;
     return db.transaction(async tx => {
-    const { id, ...data } = input;
+    const { id, ...rest } = input;
+    const data = { ...rest, images: JSON.stringify(rest.images) };
     const [s] = await tx.select().from(t.series).where(eq(t.series.slug, data.series));
     if (!s) throw new ORPCError("BAD_REQUEST", { message: "Выберите существующую серию" });
     if (s.archived) {
@@ -47,7 +52,8 @@ export const management = {
     const slug = allocateSlug(data.title, new Set((await tx.select({ slug: t.artworks.slug }).from(t.artworks)).map(r => r.slug)));
     const [counter] = await tx.insert(t.catalogCounters).values({ prefix: s.catalogPrefix, year: data.year, sequence: 1 })
       .onConflictDoUpdate({ target: [t.catalogCounters.prefix, t.catalogCounters.year], set: { sequence: sql`${t.catalogCounters.sequence} + 1` } }).returning();
-    const [row] = await tx.insert(t.artworks).values({ ...data, slug, catalogNumber: catalogNumber(s.catalogPrefix, data.year, counter!.sequence), price: data.priceOnRequest ? 0 : data.price!, updatedAt: new Date().toISOString() }).returning();
+    const [top] = await tx.select({ value: max(t.artworks.manualOrder) }).from(t.artworks);
+    const [row] = await tx.insert(t.artworks).values({ ...data, manualOrder: data.manualOrder ?? (top?.value ?? 0) + 10, slug, catalogNumber: catalogNumber(s.catalogPrefix, data.year, counter!.sequence), price: data.priceOnRequest ? 0 : data.price!, updatedAt: new Date().toISOString() }).returning();
     return row!;
     });
   }),
@@ -184,7 +190,7 @@ export const management = {
         for (let i = 0; i < input.ids.length; i++) {
           await tx
             .update(t.artworks)
-            .set({ manualOrder: (i + 1) * 10, updatedAt: new Date().toISOString() })
+            .set({ manualOrder: i * 10, updatedAt: new Date().toISOString() })
             .where(eq(t.artworks.id, input.ids[i]!));
         }
       });

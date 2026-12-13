@@ -7,18 +7,19 @@ import { db } from "../database";
 import * as tables from "../database/schema";
 import { session, settings, throttle } from "../lib/security";
 import { artworkInput } from "../../shared/gallery";
+import { artworkRow } from "../lib/artwork-row"; // adapted-by: runable
 
 export const gallery = {
   series: base.handler(async () => (await db.select().from(tables.series).where(eq(tables.series.archived, false)).orderBy(asc(tables.series.sortOrder), asc(tables.series.id))).map(s => ({ ...s, description: s.description || "", coverUrl: s.coverUrl || "" }))),
   artworks: base.handler(async () => {
     const active = await db.select({ slug: tables.series.slug }).from(tables.series).where(eq(tables.series.archived, false));
     const slugs = new Set(active.map(s => s.slug));
-    return (await db.select().from(tables.artworks).orderBy(desc(tables.artworks.createdAt))).filter(a => slugs.has(a.series)).map(a => ({ ...artworkInput.parse(a), price: a.status === "sold" || a.status === "private" || a.priceOnRequest ? 0 : a.price, id: a.id, slug: a.slug, catalogNumber: a.catalogNumber, createdAt: a.createdAt, updatedAt: a.updatedAt }));
+    return (await db.select().from(tables.artworks).orderBy(desc(tables.artworks.createdAt))).filter(a => slugs.has(a.series)).map(a => ({ ...artworkInput.parse(artworkRow(a)), price: a.status === "sold" || a.status === "private" || a.priceOnRequest ? 0 : a.price, id: a.id, slug: a.slug, catalogNumber: a.catalogNumber, createdAt: a.createdAt, updatedAt: a.updatedAt }));
   }),
   artwork: base.input(z.object({ id: z.string().uuid() })).handler(async ({ input }) => {
     const [item] = await db.select().from(tables.artworks).where(eq(tables.artworks.id, input.id));
     if (!item) throw new ORPCError("NOT_FOUND", { message: "Работа не найдена" });
-    return { ...artworkInput.parse(item), price: item.status === "sold" || item.status === "private" || item.priceOnRequest ? 0 : item.price, id: item.id, slug: item.slug, catalogNumber: item.catalogNumber, createdAt: item.createdAt, updatedAt: item.updatedAt };
+    return { ...artworkInput.parse(artworkRow(item)), price: item.status === "sold" || item.status === "private" || item.priceOnRequest ? 0 : item.price, id: item.id, slug: item.slug, catalogNumber: item.catalogNumber, createdAt: item.createdAt, updatedAt: item.updatedAt };
   }),
   content: base.handler(() =>
     db.select().from(tables.content).orderBy(desc(tables.content.createdAt)),
