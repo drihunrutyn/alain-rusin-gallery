@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearch } from "wouter";
 import { ArrowUpRight, SlidersHorizontal, X, Eye, Send, MessageCircle } from "lucide-react";
 import { statuses, contentTypes, artworkPrice, artworkAlt } from "../../shared/gallery";
-import { buyerAssurances } from "../../shared/artist-profile";
 import { privacyText } from "../../shared/privacy";
 import { expireReservations, filterPublicArtworks, sortArtworks, canShowPrice, type SortMode } from "../../shared/sort";
 import { formatWorksCount } from "../../shared/plural";
@@ -21,6 +20,46 @@ import {
 } from "../components/gallery-ui";
 import { RoomSimulator } from "../components/room-simulator";
 import { PdfButton } from "../components/pdf-catalog";
+import { Lightbox, type LightboxImage } from "../components/lightbox";
+import { ScaleRuler } from "../components/scale-ruler";
+import { readSelectionIds, writeSelectionIds, SELECTION_LIMIT } from "../components/selection-tray";
+
+const dealTerms = [
+  "Бронь 48 часов без предоплаты",
+  "Оплата СБП или по счёту, чек самозанятого",
+  "СДЭК в жёстком коробе за 1–3 дня",
+];
+
+function SelectionButton({ artworkId, disabled }: { artworkId: string; disabled: boolean }) {
+  const [picked, setPicked] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    setPicked(readSelectionIds().includes(artworkId));
+    setFull(false);
+  }, [artworkId]);
+  const toggle = () => {
+    const ids = readSelectionIds();
+    if (ids.includes(artworkId)) {
+      writeSelectionIds(ids.filter(x => x !== artworkId));
+      setPicked(false);
+      setFull(false);
+    } else if (ids.length >= SELECTION_LIMIT) {
+      setFull(true);
+    } else {
+      writeSelectionIds([...ids, artworkId]);
+      setPicked(true);
+      setFull(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" className="button" onClick={toggle} disabled={disabled} aria-pressed={picked}>
+        {picked ? "Убрать из подборки" : "В подборку"}
+      </button>
+      {full && <p className="catalog-count" role="status">В подборке уже {SELECTION_LIMIT} работ. Уберите одну, чтобы добавить другую.</p>}
+    </>
+  );
+}
 
 type CatalogPreset = "" | "under10k" | "small" | "large";
 
@@ -83,6 +122,9 @@ export function Gallery() {
       ),
     [published, selected, technique, status, preset, sort],
   );
+  const isArchivedWork = (a: { status: string }) => a.status === "private" || a.status === "sold";
+  const gridList = status ? filtered : filtered.filter((a) => !isArchivedWork(a));
+  const archivedList = status ? [] : filtered.filter(isArchivedWork);
   const resetAll = () => {
     setStatus("");
     setTechnique("");
@@ -185,15 +227,15 @@ export function Gallery() {
           </div>
         )}
         <p className="catalog-count" aria-live="polite">
-          {formatWorksCount(filtered.length)}
+          {formatWorksCount(gridList.length)}
         </p>
         {works.isLoading ? (
           <Loading />
         ) : works.error ? (
           <ErrorMessage message="Не удалось загрузить каталог" />
-        ) : filtered.length ? (
+        ) : gridList.length ? (
           <div className="artwork-grid">
-            {filtered.map((a, i) => (
+            {gridList.map((a, i) => (
               <ArtworkCard key={a.id} item={a} eager={i < 3} />
             ))}
           </div>
@@ -212,6 +254,22 @@ export function Gallery() {
             </button>
           </div>
         )}
+        {!works.isLoading && archivedList.length > 0 && (
+          <section aria-labelledby="archived-works" style={{ marginTop: 56, opacity: 0.72, filter: "sepia(0.35)" }}>
+            <div className="section-heading">
+              <div>
+                <span className="eyebrow">Архив</span>
+                <h2 id="archived-works">В частных коллекциях и <em>продано</em></h2>
+              </div>
+              <span className="catalog-count">{formatWorksCount(archivedList.length)}</span>
+            </div>
+            <div className="artwork-grid">
+              {archivedList.map((a) => (
+                <ArtworkCard key={a.id} item={a} />
+              ))}
+            </div>
+          </section>
+        )}
       </section>
       <ArchiveBanner />
     </>
@@ -224,10 +282,13 @@ export function ArtworkPage() {
   const series = useSeries().data;
   const [modal, setModal] = useState("");
   const [room, setRoom] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const media = useMedia().data;
 
   useEffect(() => {
     setRoom(false);
     setModal("");
+    setLightboxIndex(null);
   }, [id]);
 
   if (work.isLoading) return <Loading />;
@@ -243,6 +304,12 @@ export function ArtworkPage() {
 
   const quickLinks = requestLinks(a.title, a.dimensions, "");
   const inquiry = isArchived ? "Запросить похожую работу" : "Запросить работу";
+  const alt = artworkAlt(a, s?.title ?? a.series);
+  const lightboxImages: LightboxImage[] = [
+    { url: a.imageUrl, kind: "main", alt },
+    ...(a.images ?? []).map((img) => ({ url: img.url, kind: img.kind, alt: img.alt || alt })),
+  ];
+  const essay = media.find((c) => c.type === "article" && c.slug && c.seriesSlug === a.series);
 
   function toggleRoom() {
     const next = !room;
@@ -261,7 +328,30 @@ export function ArtworkPage() {
 
         <div className="detail-grid">
           <div className="detail-image">
-            <PublicImage src={a.imageUrl} alt={artworkAlt(a, s?.title ?? a.series)} referrerPolicy="no-referrer" fetchPriority="high" />
+            <button
+              type="button"
+              onClick={() => setLightboxIndex(0)}
+              aria-label="Открыть изображение крупно"
+              style={{ display: "block", width: "100%", padding: 0, border: 0, background: "none", cursor: "zoom-in" }}
+            >
+              <PublicImage src={a.imageUrl} alt={alt} referrerPolicy="no-referrer" fetchPriority="high" />
+            </button>
+            {lightboxImages.length > 1 && (
+              <div role="list" aria-label="Кадры работы" style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                {lightboxImages.map((img, i) => (
+                  <button
+                    key={`${img.url}-${i}`}
+                    type="button"
+                    role="listitem"
+                    onClick={() => setLightboxIndex(i)}
+                    aria-label={`Кадр ${i + 1}`}
+                    style={{ width: 64, height: 64, padding: 0, border: "1px solid var(--border)", background: "none", cursor: "zoom-in" }}
+                  >
+                    <PublicImage src={img.url} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="detail-copy">
@@ -292,6 +382,8 @@ export function ArtworkPage() {
 
             {artworkPrice(a) && <p className="detail-price tabular-nums">{artworkPrice(a)}</p>}
 
+            <ScaleRuler dimensions={a.dimensions} title={a.title} />
+
             <div className="detail-actions">
               <button
                 type="button"
@@ -301,6 +393,8 @@ export function ArtworkPage() {
                 {inquiry}{" "}
                 <ArrowUpRight size={16} />
               </button>
+
+              <SelectionButton artworkId={a.id} disabled={isArchived} />
 
               <div className="detail-quick-channels">
                 <a href={quickLinks.telegram} target="_blank" rel="noreferrer" className="button">
@@ -318,19 +412,24 @@ export function ArtworkPage() {
               </button>
             </div>
 
-            {!isArchived && <div className="detail-assurances">
-              {buyerAssurances.map((item) => (
-                <div key={item.title} className="assurance-item">
-                  <strong>{item.title}</strong>
-                  <span>{item.text}</span>
-                </div>
-              ))}
-            </div>}
+            {!isArchived && <ul className="detail-assurances" style={{ display: "block", listStyle: "none", paddingLeft: 0 }}>
+              {dealTerms.map((term) => <li key={term} style={{ fontSize: 13, lineHeight: 1.8, color: "var(--muted)" }}>{term}</li>)}
+              <li style={{ marginTop: 8 }}><Link className="text-link" to="/how-to-buy">Как купить и доставка →</Link></li>
+            </ul>}
           </div>
         </div>
 
         {room && (
           <RoomSimulator artwork={a} onRequest={() => setModal(inquiry)} requestLabel={inquiry} />
+        )}
+
+        {essay && (
+          <div className="related-section">
+            <span className="eyebrow">Эссе о серии</span>
+            <h2>{essay.title}</h2>
+            {essay.description && <p>{essay.description}</p>}
+            <Link to={journalPath(essay.slug!)} className="text-link">Читать эссе о серии <ArrowUpRight size={16} /></Link>
+          </div>
         )}
 
         {related.length > 0 && (
@@ -357,6 +456,9 @@ export function ArtworkPage() {
 
       <ArchiveBanner />
       {modal && <RequestModal artwork={a} action={modal} onClose={() => setModal("")} />}
+      {lightboxIndex !== null && (
+        <Lightbox images={lightboxImages} initialIndex={lightboxIndex} open onClose={() => setLightboxIndex(null)} />
+      )}
     </>
   );
 }

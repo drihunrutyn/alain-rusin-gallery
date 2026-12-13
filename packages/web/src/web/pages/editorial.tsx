@@ -12,10 +12,17 @@ export function SeriesPage() {
   const index = series.findIndex(s => s.slug === slug);
   const s = series[index];
   const works = useArtworks().data.filter(a => a.series === slug);
+  const essay = useMedia().data.find(c => c.type === "article" && c.slug && c.seriesSlug === slug);
   if (!s) return <NotFound />;
   const neighbors = [series[index - 1], series[index + 1]].filter(Boolean);
   return <>
     <section className="container page-head"><Link className="breadcrumb" to="/gallery/">Каталог</Link><p className="eyebrow">Серия · Алексей Русин</p><h1>{s.title}</h1><p className="page-intro">{s.description}</p></section>
+    {essay && <section className="container gallery-section"><div className="related-section">
+      <span className="eyebrow">Эссе о серии</span>
+      <h2>{essay.title}</h2>
+      {essay.description && <p>{essay.description}</p>}
+      <Link className="text-link" to={journalPath(essay.slug!)}>Читать эссе →</Link>
+    </div></section>}
     <section className="container gallery-section"><div className="artwork-grid">{works.map((a, i) => <ArtworkCard key={a.id} item={a} eager={i < 3} />)}</div>{!works.length && <p className="empty-state">Работы серии ещё не опубликованы.</p>}</section>
     <nav className="container section form-actions" aria-label="Соседние серии"><Link className="text-link" to="/gallery/">Весь каталог</Link>{neighbors.map(n => <Link key={n!.id} className="text-link" to={seriesPath(n!.slug)}>{n!.title}</Link>)}</nav>
   </>;

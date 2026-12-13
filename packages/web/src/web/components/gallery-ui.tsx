@@ -41,8 +41,8 @@ export function Header() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link to="/" className="brand" aria-label="Alain Rusin — главная">
-          <img src={assetUrl("/images/logo.png")}  alt="Alain Rusin" />
+        <Link to="/" className="brand" aria-label="A Rusin — главная">
+          <img src={assetUrl("/images/logo.png")}  alt="A Rusin" />
         </Link>
         <nav className={open ? "nav open" : "nav"} aria-label="Основная навигация">
           {links.map(([href, label]) => (
@@ -93,10 +93,10 @@ export function Footer() {
       <div className="container footer-grid">
         <div>
           <Link to="/" className="brand footer-brand">
-            <img src={assetUrl("/images/logo.png")}  alt="Alain Rusin" loading="lazy" />
+            <img src={assetUrl("/images/logo.png")}  alt="A Rusin" loading="lazy" />
           </Link>
           <p className="muted">
-            Алексей Русин (Alain Rusin)
+            Алексей Русин · A Rusin
             <br />
             Санкт-Петербург
             <br />
@@ -155,8 +155,7 @@ export function Footer() {
                   required
                 />
                 <span>
-                  Согласен на обработку <Link to="/how-to-buy">Как купить и доставка</Link>
-        <Link to="/privacy">персональных данных</Link>
+                  Согласен на обработку <Link to="/privacy">персональных данных</Link>
                 </span>
               </label>
               {state && state !== "pending" && <ErrorMessage message={state} />}
@@ -165,8 +164,8 @@ export function Footer() {
         </form>
       </div>
       <div className="container footer-bottom">
-        <span>© {new Date().getFullYear()} Alain Rusin</span>
-        <Link to="/privacy">Персональные данные</Link>
+        <span>© {new Date().getFullYear()} A Rusin</span>
+        <span style={{ display: "flex", gap: 18, flexWrap: "wrap" }}><Link to="/how-to-buy">Как купить и доставка</Link><Link to="/privacy">Персональные данные</Link></span>
       </div>
     </footer>
   );

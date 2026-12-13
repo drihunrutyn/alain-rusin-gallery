@@ -1,7 +1,7 @@
 export const routeMetadata: Record<string, { title: string; description: string }> = {
   "/how-to-buy": { title: "Как купить и доставка — A Rusin", description: "Заявка, бронь 48 часов без предоплаты, оплата СБП или по счёту с чеком самозанятого и доставка СДЭК в жёстком коробе." },
   "/": {
-    title: "Алексей Русин (Alain Rusin) — Абстрактный реализм",
+    title: "Алексей Русин · A Rusin — Абстрактный реализм",
     description: "Диалог между строгой графикой и эмоциональной стихией живописи.",
   },
   "/gallery": {
@@ -10,7 +10,7 @@ export const routeMetadata: Record<string, { title: string; description: string 
   },
   "/about": {
     title: "О художнике Алексее Русине — A Rusin",
-    description: "Алексей Русин (Alain Rusin) — художник и средовой дизайнер, Санкт-Петербург.",
+    description: "Алексей Русин · A Rusin — художник и средовой дизайнер, Санкт-Петербург.",
   },
   "/media": {
     title: "Выставки и пресса — A Rusin",
