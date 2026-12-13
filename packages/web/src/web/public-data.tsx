@@ -15,5 +15,6 @@ export const useArtworks = () => {
 export const useArtwork = (id: string) => result(usePublicData().artworks.find(a => a.slug === id));
 export const useMedia = () => result(usePublicData().content);
 export const useRooms = () => result(usePublicData().rooms);
+export const useProfile = () => result(usePublicData().profile);
 
 export const useArtistProfile = () => usePublicData().artist ?? defaultArtistProfile;

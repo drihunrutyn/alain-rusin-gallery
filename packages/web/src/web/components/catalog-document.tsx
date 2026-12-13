@@ -137,7 +137,7 @@ export async function createCatalog(
                   </Text>
                   {row.detail && (
                     <Text style={style.small}>
-                      {row.year === 2025 ? normalizeCvDetail(row.detail) : row.detail}
+                      {Number(row.year) === 2025 ? normalizeCvDetail(row.detail) : row.detail}
                     </Text>
                   )}
                 </View>

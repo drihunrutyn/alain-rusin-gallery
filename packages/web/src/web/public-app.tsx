@@ -6,7 +6,7 @@ import { HowToBuy } from "./pages/how-to-buy";
 import { Layout } from "./components/gallery-ui";
 import { PageMetadata } from "./components/page-metadata";
 import { SelectionTray } from "./components/selection-tray";
-import { useArtworks, useProfile } from "./queries/gallery";
+import { useArtworks, useProfile } from "./public-data";
 
 export function PublicApp() {
   const works = useArtworks().data ?? [];

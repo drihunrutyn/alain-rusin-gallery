@@ -3,7 +3,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { aboutText } from "../../shared/gallery";
 import { sortArtworks, isInStockStatus, filterPublicArtworks } from "../../shared/sort";
 import { formatWorksCount } from "../../shared/plural";
-import { useArtworks, useSeries } from "../queries/gallery";
+import { useArtworks, useSeries } from "../public-data";
 import {
   ArtworkCard,
   AwardLine,
