@@ -155,7 +155,8 @@ export function Footer() {
                   required
                 />
                 <span>
-                  Согласен на обработку <Link to="/privacy">персональных данных</Link>
+                  Согласен на обработку <Link to="/how-to-buy">Как купить и доставка</Link>
+        <Link to="/privacy">персональных данных</Link>
                 </span>
               </label>
               {state && state !== "pending" && <ErrorMessage message={state} />}

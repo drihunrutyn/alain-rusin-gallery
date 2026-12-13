@@ -42,7 +42,7 @@ export function Gallery() {
   return (
     <>
       <section className="container page-head">
-        <span className="eyebrow">Алексей Русин · Alain Rusin</span>
+        <span className="eyebrow">Алексей Русин · A Rusin</span>
         <h1>
           Каталог <em>работ</em>
         </h1>
@@ -438,7 +438,7 @@ export function Media() {
   return (
     <>
       <section className="container page-head">
-        <span className="eyebrow">Алексей Русин · Alain Rusin</span>
+        <span className="eyebrow">Алексей Русин · A Rusin</span>
         <h1>
           Выставки <em>и пресса</em>
         </h1>
@@ -563,7 +563,7 @@ export function B2B() {
         </div>
 
         <div className="pdf-panel">
-          <span className="eyebrow">Alain Rusin</span>
+          <span className="eyebrow">A Rusin</span>
           <h2>
             Каталог <em>работ</em>
           </h2>
@@ -603,7 +603,7 @@ export function Privacy() {
 export function NotFound() {
   return (
     <section className="container not-found">
-      <span className="eyebrow">404 / Alain Rusin</span>
+      <span className="eyebrow">404 / A Rusin</span>
       <h1>
         Этот зал временно
         <br />

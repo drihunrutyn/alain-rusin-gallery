@@ -1,9 +1,9 @@
-import { seriesPath } from "../../shared/catalog-identity";
-import { PublicImage } from "../components/public-image";
-import { assetUrl } from "../lib/site";
 import { Link } from "wouter";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { useArtworks, useSeries, useArtistProfile } from "../public-data";
+import { aboutText } from "../../shared/gallery";
+import { sortArtworks, isInStockStatus, filterPublicArtworks } from "../../shared/sort";
+import { formatWorksCount } from "../../shared/plural";
+import { useArtworks, useSeries } from "../queries/gallery";
 import {
   ArtworkCard,
   AwardLine,
@@ -13,20 +13,26 @@ import {
 } from "../components/gallery-ui";
 
 export default function Home() {
-  const artist = useArtistProfile();
   const works = useArtworks();
   const series = useSeries().data;
+  const availableWorks = works.data
+    ? sortArtworks(
+        filterPublicArtworks(works.data).filter((a) => isInStockStatus(a.status)),
+        "recommended",
+      )
+    : [];
+
   return (
     <>
       <section className="hero container">
         <div className="hero-copy">
           <div className="hero-label">
-            <span className="line" /> {artist.name} · {artist.latinName}
+            <span className="line" /> Алексей Русин · A Rusin
           </div>
           <h1>
             АБСТРАКТНЫЙ
             <br />
-            <span>РЕАЛИЗМ.</span>
+            <span>РЕАЛИЗМ</span>
           </h1>
           <h2>
             Диалог между строгой графикой
@@ -44,7 +50,7 @@ export default function Home() {
         </div>
         <div className="hero-art">
           <img
-            src={assetUrl("/images/hero-art.jpg")}
+            src="/images/hero-art.jpg"
             alt="Тихая жизнь, Северная Пальмира, Цветы Ириды — триптих Алексея Русина"
             fetchPriority="high"
           />
@@ -53,7 +59,7 @@ export default function Home() {
             <span>Северная Пальмира</span>
             <span>Цветы Ириды</span>
           </div>
-          <span className="hero-side-label">{artist.latinName.toUpperCase()} — {artist.city.toUpperCase()}</span>
+          <span className="hero-side-label">A RUSIN — САНКТ-ПЕТЕРБУРГ</span>
         </div>
         <a className="scroll-cue" href="#series">
           <span>Коллекция</span>
@@ -64,7 +70,7 @@ export default function Home() {
       <section id="series" className="container section series-section">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">Коллекция / 01</span>
+            <span className="eyebrow">Коллекция</span>
             <h2>
               Коллекция <em>работ</em>
             </h2>
@@ -74,11 +80,16 @@ export default function Home() {
           </Link>
         </div>
         <div className="series-grid">
-          {series.map((s, i) => (
-            <Link to={seriesPath(s.slug)} key={s.slug} className="series-card">
+          {series.map((s) => (
+            <Link to={`/gallery?series=${s.slug}`} key={s.slug} className="series-card">
               <div className={`series-image ${s.slug}`}>
-                {(s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl) && <PublicImage src={s.coverUrl || works.data?.find(a => a.series === s.slug)?.imageUrl || ""} alt={s.title} loading="lazy" />}
-                <span className="series-number">{String(i + 1).padStart(2, "0")}</span>
+                {(s.coverUrl || works.data?.find((a) => a.series === s.slug)?.imageUrl) && (
+                  <img
+                    src={s.coverUrl || works.data?.find((a) => a.series === s.slug)?.imageUrl || ""}
+                    alt={s.title}
+                    loading="lazy"
+                  />
+                )}
               </div>
               <div className="series-title">
                 <h3>{s.title}</h3>
@@ -95,10 +106,15 @@ export default function Home() {
       <section className="container section featured-section">
         <div className="section-heading">
           <div>
-            <span className="eyebrow">Каталог / 02</span>
+            <span className="eyebrow">Каталог</span>
             <h2>
               Работы <em>в наличии</em>
             </h2>
+            {!works.isLoading && !works.error && (
+              <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>
+                {formatWorksCount(availableWorks.length)}
+              </p>
+            )}
           </div>
           <Link to="/gallery" className="text-link">
             Смотреть коллекцию <ArrowUpRight size={16} />
@@ -110,27 +126,28 @@ export default function Home() {
           <ErrorMessage message="Каталог временно недоступен" />
         ) : (
           <div className="artwork-grid">
-            {works.data
-              ?.filter((a) => a.isFeatured && a.status === "available")
-              .slice(0, 4)
-              .map((a) => (
-                <ArtworkCard item={a} key={a.id} />
-              ))}
+            {availableWorks.slice(0, 4).map((a) => (
+              <ArtworkCard item={a} key={a.id} />
+            ))}
           </div>
         )}
       </section>
       <section className="container artist-section section">
         <div className="artist-image">
-          <PublicImage src={artist.portraitUrl} alt={artist.name} loading="lazy" />
+          <img src="/images/artist-portrait.jpg" alt="Алексей Русин · A Rusin" loading="lazy" />
         </div>
         <div className="artist-copy">
-          <span className="eyebrow">О художнике / 03</span>
+          <span className="eyebrow">О художнике</span>
           <h2>
-            {artist.name}
+            Алексей Русин
             <br />
-            <em>{artist.latinName}</em>
+            <em>A Rusin</em>
           </h2>
-          {artist.homeLead && <p>{artist.homeLead}</p>}
+          <p>{aboutText.split(" Мой путь")[0]}</p>
+          <p>
+            Мой путь — постоянный диалог двух миров: точного языка графики и эмоциональной стихии
+            живописи.
+          </p>
           <Link to="/about" className="text-link">
             О художнике <ArrowUpRight size={16} />
           </Link>

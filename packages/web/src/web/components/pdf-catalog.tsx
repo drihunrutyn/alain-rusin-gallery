@@ -1,33 +1,29 @@
 import { useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
-import { usePublicData } from "../public-data";
-import type { PublicSnapshot } from "../../shared/public-data";
+import { client } from "../lib/api";
+import { filterPublicArtworks, sortArtworks } from "../../shared/sort";
 import { ErrorMessage } from "./gallery-ui";
 
-export function PdfButton({ loadData }: { loadData?: () => Promise<Pick<PublicSnapshot, "artworks" | "profile" | "series" | "artist">> }) {
-  const data = usePublicData();
+export function PdfButton() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+
   async function download() {
     setPending(true);
     setError("");
     try {
-      const [catalog, { createCatalog }] = await Promise.all([
-        loadData ? loadData() : Promise.resolve(data),
+      const [works, profile, series, { createCatalog }] = await Promise.all([
+        client.gallery.artworks(),
+        client.gallery.profile(),
+        client.gallery.series(),
         import("./catalog-document"),
       ]);
-      const works = catalog.artworks;
-      const profile = catalog.profile;
-      const blob = await createCatalog(
-        works.filter((a) => a.status === "available"),
-        profile,
-        catalog.series,
-        catalog.artist,
-      );
+      const publicSorted = sortArtworks(filterPublicArtworks(works), "recommended");
+      const blob = await createCatalog(publicSorted, profile, series, profile.artist);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Alain-Rusin-${new Date().getFullYear()}.pdf`;
+      a.download = `A-Rusin-${new Date().getFullYear()}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch (err) {
@@ -36,6 +32,7 @@ export function PdfButton({ loadData }: { loadData?: () => Promise<Pick<PublicSn
       setPending(false);
     }
   }
+
   return (
     <div>
       <button className="button" onClick={download} disabled={pending}>

@@ -32,7 +32,7 @@ if (process.argv.includes("--snapshot-only")) {
   process.exit(0);
 }
 const imagePaths = new Set([
-  ...snapshot.artworks.map(a => a.imageUrl),
+  ...snapshot.artworks.filter((a) => !a.archived).map(a => a.imageUrl),
   ...snapshot.content.flatMap(c => [c.imageUrl, c.coverUrl]),
   ...snapshot.series.map(s => s.coverUrl),
   ...snapshot.rooms.map(r => r.imageUrl),
@@ -58,7 +58,7 @@ const { render } = await import(pathToFileURL(path.join(serverBuild, "render.mjs
 const template = await readFile(path.join(out, "index.html"), "utf8");
 const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const trim = (route: string) => route.replace(/\/$/, "");
-const routes = [...Object.keys(routeMetadata), ...snapshot.artworks.map(a => trim(artworkPath(a.slug))),
+const routes = [...Object.keys(routeMetadata), ...snapshot.artworks.filter((a) => !a.archived).map(a => trim(artworkPath(a.slug))),
   ...snapshot.series.map(s => trim(seriesPath(s.slug))),
   ...snapshot.content.flatMap(c => c.type === "article" && c.slug ? [trim(journalPath(c.slug))] : [])];
 const asset = (v: string) => base + v.replace(/^\//, "");

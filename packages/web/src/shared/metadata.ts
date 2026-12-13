@@ -1,26 +1,27 @@
 export const routeMetadata: Record<string, { title: string; description: string }> = {
+  "/how-to-buy": { title: "Как купить и доставка — A Rusin", description: "Заявка, бронь 48 часов без предоплаты, оплата СБП или по счёту с чеком самозанятого и доставка СДЭК в жёстком коробе." },
   "/": {
     title: "Алексей Русин (Alain Rusin) — Абстрактный реализм",
     description: "Диалог между строгой графикой и эмоциональной стихией живописи.",
   },
   "/gallery": {
-    title: "Каталог работ — Alain Rusin",
+    title: "Каталог работ — A Rusin",
     description: "Акватика, Тихая жизнь, Цветы Ириды, Северная Пальмира.",
   },
   "/about": {
-    title: "О художнике Алексее Русине — Alain Rusin",
+    title: "О художнике Алексее Русине — A Rusin",
     description: "Алексей Русин (Alain Rusin) — художник и средовой дизайнер, Санкт-Петербург.",
   },
   "/media": {
-    title: "Выставки и пресса — Alain Rusin",
+    title: "Выставки и пресса — A Rusin",
     description: "Интервью, мои статьи, СМИ обо мне, выставки.",
   },
   "/b2b": {
-    title: "Галереям и дизайнерам — Alain Rusin",
+    title: "Галереям и дизайнерам — A Rusin",
     description: "Галереям и кураторам — выставочные проекты и актуальный кураторский каталог.",
   },
   "/privacy": {
-    title: "Персональные данные — Alain Rusin",
+    title: "Персональные данные — A Rusin",
     description: "Согласие на обработку персональных данных.",
   },
 };
@@ -29,7 +30,7 @@ import { contacts, type ArtworkData } from "./gallery";
 import { artworkPath, seriesPath } from "./catalog-identity";
 import type { PublicSnapshot } from "./public-data";
 
-routeMetadata["/journal"] = { title: "Журнал — Alain Rusin", description: "Авторские статьи художника Алексея Русина о живописи, пастели, натюрморте и архитектуре Петербурга." };
+routeMetadata["/journal"] = { title: "Журнал — A Rusin", description: "Авторские статьи художника Алексея Русина о живописи, пастели, натюрморте и архитектуре Петербурга." };
 const clean = (text: string) => text.replace(/\s+/gu, " ").trim();
 const clip = (text: string, max: number) => {
   if (text.length <= max) return text;
@@ -60,8 +61,8 @@ export function pageMetadata(path: string, data: PublicSnapshot, site: string, a
   const person = { "@type": "Person", name: "Алексей Русин", alternateName: "Alain Rusin", url: site + "/", sameAs: contacts.filter(c => c.label !== "WhatsApp").map(c => c.href) };
   const abs = (p: string) => new URL(asset(p), site).href;
   const canonical = site + (route === "/" ? "/" : route + "/");
-  const title = a ? `${clip(clean(a.title), 56)} — Alain Rusin` : seriesPage ? `${clip(clean(series.title), 44)} — картины Алексея Русина` : article ? `${clip(clean(article.title), 56)} — Alain Rusin` : known?.title ?? "Страница не найдена — Alain Rusin";
-  const desc = a ? artworkDescription(a, series?.title ?? a.series) : seriesPage ? finish(`${series.description} Серия «${series.title}» — оригинальные картины Алексея Русина.`, "В галерее представлены работы серии с фотографиями, годом создания, размерами, техникой и каталожными номерами.") : article ? finish(article.description || `«${article.title}» — авторская публикация в журнале Алексея Русина.`, "В журнале художник рассказывает о своём творческом процессе, работе с пастелью и источниках вдохновения.") : finish(known?.description ?? "Запрошенная страница не найдена.", "На сайте галереи Алексея Русина — оригинальная живопись, авторские серии, выставки, журнал и подробные сведения о работах.");
+  const title = a ? `${clip(clean(a.title), 56)} — A Rusin` : seriesPage ? `${clip(clean(series.title), 44)} — картины Алексея Русина` : article ? `${clip(clean(article.title), 56)} — A Rusin` : known?.title ?? "Страница не найдена — A Rusin";
+  const desc = a ? (a.status === "private" ? `${a.title} — в частной коллекции. ${a.technique}, ${a.dimensions}. A Rusin — галерея.` : a.status === "sold" ? `${a.title} — продана. ${a.technique}, ${a.dimensions}. A Rusin — галерея.` : a.status === "reserved" && (a as { reservedUntil?: string | null }).reservedUntil ? `${a.title} — забронировано до ${String((a as { reservedUntil?: string | null }).reservedUntil).slice(8, 10)}.${String((a as { reservedUntil?: string | null }).reservedUntil).slice(5, 7)}. ${a.technique}, ${a.dimensions}. A Rusin — галерея.` : artworkDescription(a, series?.title ?? a.series)) : seriesPage ? finish(`${series.description} Серия «${series.title}» — оригинальные картины Алексея Русина.`, "В галерее представлены работы серии с фотографиями, годом создания, размерами, техникой и каталожными номерами.") : article ? finish(article.description || `«${article.title}» — авторская публикация в журнале Алексея Русина.`, "В журнале художник рассказывает о своём творческом процессе, работе с пастелью и источниках вдохновения.") : finish(known?.description ?? "Запрошенная страница не найдена.", "На сайте галереи Алексея Русина — оригинальная живопись, авторские серии, выставки, журнал и подробные сведения о работах.");
   const leadImage = a?.imageUrl || (seriesPage ? series.coverUrl || data.artworks.find(w => w.series === series.slug)?.imageUrl : undefined) || article?.coverUrl || article?.imageUrl || (route === "/about" ? data.artist?.portraitUrl || "/images/artist-portrait.jpg" : route === "/b2b" || route === "/" ? "/images/hero-triptych.jpg" : route === "/journal" ? data.content.find(c => c.type === "article" && (c.coverUrl || c.imageUrl))?.coverUrl || data.content.find(c => c.type === "article" && c.imageUrl)?.imageUrl : undefined) || fallback;
   const key = a ? a.slug : seriesPage ? `series-${series.slug}` : article ? `journal-${article.slug}` : route === "/" ? "home" : route.slice(1).replace(/\//g, "-");
   const reserved = new Set([...Object.keys(routeMetadata).map(r => r === "/" ? "home" : r.slice(1)), "404", ...data.series.map(s => `series-${s.slug}`), ...data.content.flatMap(c => c.slug ? [`journal-${c.slug}`] : [])]);
@@ -85,7 +86,7 @@ export function pageMetadata(path: string, data: PublicSnapshot, site: string, a
   return { title, description: desc, canonical, type: a || article ? "article" : "website", leadImage, imageName, image, schema, artworkId: a?.id, exists: !!(a || seriesPage || article || known), lastmod: a?.updatedAt || (seriesPage ? series.updatedAt : article?.updatedAt) || undefined };
 }
 export const socialTags = (meta: ReturnType<typeof pageMetadata>) => ({
-  "og:site_name": "Alain Rusin — галерея", "og:locale": "ru_RU", "og:type": meta.type, "og:url": meta.canonical,
+  "og:site_name": "A Rusin — галерея", "og:locale": "ru_RU", "og:type": meta.type, "og:url": meta.canonical,
   "og:title": meta.title, "og:description": meta.description, "og:image": meta.image, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": meta.title,
   "twitter:card": "summary_large_image", "twitter:title": meta.title, "twitter:description": meta.description, "twitter:image": meta.image,
 });
