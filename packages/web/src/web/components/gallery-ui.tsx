@@ -6,7 +6,7 @@ import { useEffect, useState, useRef, type FormEvent, type ReactNode } from "rea
 import { statuses, contacts, artworkPrice, artworkAlt } from "../../shared/gallery";
 import { useArtistProfile, usePublicData, useSeries } from "../public-data";
 import { client } from "../lib/api";
-import { adminSiteUrl, assetUrl, publicSiteUrl, requestLinks } from "../lib/site";
+import { assetUrl, publicSiteUrl, requestLinks } from "../lib/site";
 
 export type Artwork = import("../../shared/gallery").ArtworkData;
 export const IconArrow = ({ diagonal = false }: { diagonal?: boolean }) =>
@@ -167,9 +167,6 @@ export function Footer() {
       <div className="container footer-bottom">
         <span>© {new Date().getFullYear()} Alain Rusin</span>
         <Link to="/privacy">Персональные данные</Link>
-        <a href={`${adminSiteUrl}/admin/login`}>
-          Личный кабинет <ArrowUpRight size={12} />
-        </a>
       </div>
     </footer>
   );
