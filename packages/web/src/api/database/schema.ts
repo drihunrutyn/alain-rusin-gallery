@@ -18,14 +18,26 @@ const id = () =>
   text("id")
     .primaryKey()
     .$defaultFn(() => crypto.randomUUID());
+
 const createdAt = () =>
   text("created_at")
     .notNull()
     .$defaultFn(() => new Date().toISOString());
-export const catalogCounters = sqliteTable("catalog_counters", {
-  prefix: text("prefix").notNull(), year: integer("year").notNull(), sequence: integer("sequence").notNull(),
-}, t => [primaryKey({ columns: [t.prefix, t.year] })]);
-export const seriesPrefixes = sqliteTable("series_prefixes", { prefix: text("prefix").primaryKey() });
+
+export const catalogCounters = sqliteTable(
+  "catalog_counters",
+  {
+    prefix: text("prefix").notNull(),
+    year: integer("year").notNull(),
+    sequence: integer("sequence").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.prefix, t.year] })],
+);
+
+export const seriesPrefixes = sqliteTable("series_prefixes", {
+  prefix: text("prefix").primaryKey(),
+});
+
 export const artworks = sqliteTable("artworks", {
   id: id(),
   title: text("title").notNull(),
@@ -40,11 +52,16 @@ export const artworks = sqliteTable("artworks", {
   framing: text("framing").notNull().default(""),
   price: real("price").notNull().default(0),
   status: text("status").notNull().default("available"),
+  reservedUntil: text("reserved_until"),
+  manualOrder: integer("manual_order"),
+  archived: integer("archived", { mode: "boolean" }).notNull().default(false),
+  images: text("images").notNull().default("[]"),
   description: text("description").notNull().default(""),
   imageUrl: text("image_url").notNull(),
   isFeatured: integer("is_featured", { mode: "boolean" }).notNull().default(false),
   createdAt: createdAt(),
 });
+
 export const requests = sqliteTable("requests", {
   id: id(),
   clientName: text("client_name").notNull(),
@@ -55,9 +72,11 @@ export const requests = sqliteTable("requests", {
   status: text("status").notNull().default("new"),
   createdAt: createdAt(),
 });
+
 export const content = sqliteTable("content", {
   id: id(),
   slug: text("slug").unique(),
+  seriesSlug: text("series_slug"),
   body: text("body").notNull().default(""),
   updatedAt: text("updated_at").notNull().default(""),
   type: text("type").notNull(),
@@ -71,11 +90,13 @@ export const content = sqliteTable("content", {
   eventDate: text("event_date").notNull().default(""),
   createdAt: createdAt(),
 });
+
 export const subscribers = sqliteTable("subscribers", {
   id: id(),
   email: text("email").notNull().unique(),
   createdAt: createdAt(),
 });
+
 export const pageViews = sqliteTable("page_views", {
   id: id(),
   route: text("route").notNull(),
@@ -84,10 +105,12 @@ export const pageViews = sqliteTable("page_views", {
     .notNull()
     .$defaultFn(() => new Date().toISOString()),
 });
+
 export const adminSettings = sqliteTable("admin_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
 export const rooms = sqliteTable("rooms", {
   id: id(),
   imageUrl: text("image_url").notNull(),

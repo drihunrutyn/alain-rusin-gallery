@@ -47,6 +47,14 @@ export const artworkInput = z.object({
   description: z.string().max(10000).default(""),
   imageUrl: imageInput.refine(Boolean, "Нужно изображение"),
   isFeatured: z.boolean().default(false),
+  archived: z.boolean().default(false),
+  manualOrder: z.number().int().nullable().optional(),
+  reservedUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  images: z.array(z.object({
+    url: imageInput,
+    kind: z.enum(["main", "detail", "frame", "scale"]).default("main"),
+    alt: z.string().max(500).default(""),
+  })).default([]),
 });
 export const artworkSaveInput = artworkInput.superRefine((a, ctx) => {
   if (a.price === undefined && !a.priceOnRequest) ctx.addIssue({ code: "custom", path: ["price"], message: priceError });
@@ -63,17 +71,23 @@ export const contentInput = z.object({
   location: z.string().max(300).default(""),
   body: z.string().max(50000).default(""),
   eventDate: z.string().max(100).default(""),
+  seriesSlug: z.string().max(100).nullable().optional(),
 });
 export type ArtworkData = z.infer<typeof artworkInput> & { price: number; catalogNumber: string; id: string; slug: string; createdAt: string; updatedAt: string };
 export type ContentData = z.infer<typeof contentInput> & { id: string; slug: string | null; createdAt: string; updatedAt: string };
 export const money = (price: number) => new Intl.NumberFormat("ru-RU").format(price) + " ₽";
 export function artworkPrice(a: { price: number; priceOnRequest?: boolean; status?: string }) {
-  if (a.priceOnRequest) return "Стоимость по запросу";
   if (a.status === "private" || a.status === "sold") return "";
+  if (a.priceOnRequest) return "Стоимость по запросу";
   return money(a.price);
 }
-export const artworkAlt = (a: { title: string; technique: string; dimensions: string }, series: string) =>
-  `${a.title} — ${a.technique}, ${a.dimensions}, серия ${series}, Алексей Русин`;
+export function canShowPrice(a: { status?: string; priceOnRequest?: boolean; price?: number }) {
+  return a.status !== "private" && a.status !== "sold";
+}
+export const artworkAlt = (a: { title: string; technique: string; dimensions: string }, series: string, kind: "main" | "detail" | "frame" | "scale" = "main") => {
+  const kindLabel = { main: "основной вид", detail: "фрагмент фактуры", frame: "в раме", scale: "масштаб" }[kind];
+  return `${a.title} — ${kindLabel}, ${a.technique}, ${a.dimensions}, серия ${series}, A Rusin`;
+};
 export const seedArtworks = [
   {
     id: "00000000-0000-4000-8000-000000000001",

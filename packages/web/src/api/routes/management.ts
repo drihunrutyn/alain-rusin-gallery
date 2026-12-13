@@ -176,6 +176,29 @@ export const management = {
       .returning();
     return r!;
   }),
+  
+  saveOrder: admin
+    .input(z.object({ ids: z.array(z.string().uuid()).min(1) }))
+    .handler(async ({ input }) => {
+      await db.transaction(async (tx) => {
+        for (let i = 0; i < input.ids.length; i++) {
+          await tx
+            .update(t.artworks)
+            .set({ manualOrder: (i + 1) * 10, updatedAt: new Date().toISOString() })
+            .where(eq(t.artworks.id, input.ids[i]!));
+        }
+      });
+      return { success: true };
+    }),
+  setArchived: admin
+    .input(z.object({ id: z.string().uuid(), archived: z.boolean() }))
+    .handler(async ({ input }) => {
+      await db
+        .update(t.artworks)
+        .set({ archived: input.archived, updatedAt: new Date().toISOString() })
+        .where(eq(t.artworks.id, input.id));
+      return { success: true };
+    }),
   deleteRoom: admin.input(itemId).handler(async ({ input }) => {
     await db.delete(t.rooms).where(eq(t.rooms.id, input.id));
     return { success: true };
