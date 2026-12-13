@@ -7,6 +7,8 @@ import { ArrowUpRight, SlidersHorizontal, X, Eye, Send, MessageCircle } from "lu
 import { statuses, contentTypes, artworkPrice, artworkAlt } from "../../shared/gallery";
 import { buyerAssurances } from "../../shared/artist-profile";
 import { privacyText } from "../../shared/privacy";
+import { expireReservations, filterPublicArtworks, sortArtworks, canShowPrice, type SortMode } from "../../shared/sort";
+import { formatWorksCount } from "../../shared/plural";
 import { useArtworks, useArtwork, useMedia, useSeries, useArtistProfile } from "../public-data";
 import { EmbeddedMedia } from "../components/embedded-media";
 import {
@@ -20,6 +22,35 @@ import {
 import { RoomSimulator } from "../components/room-simulator";
 import { PdfButton } from "../components/pdf-catalog";
 
+type CatalogPreset = "" | "under10k" | "small" | "large";
+
+const presetLabels: Record<CatalogPreset, string> = {
+  "": "Все размеры и цены",
+  under10k: "До 10 000 ₽",
+  small: "Миниатюры ≤25 см",
+  large: "Крупнее 30 см",
+};
+
+const sortLabels: Record<SortMode, string> = {
+  recommended: "Рекомендуемый",
+  newest: "Сначала новые",
+  price_asc: "Цена ↑",
+  price_desc: "Цена ↓",
+};
+
+function maxDimension(dimensions: string): number {
+  const nums = (dimensions.match(/\d+/g) || []).map(Number);
+  return nums.length ? Math.max(...nums.slice(0, 2)) : 0;
+}
+
+function matchesPreset(a: { price: number; priceOnRequest?: boolean; status: string; dimensions: string }, preset: CatalogPreset) {
+  if (!preset) return true;
+  if (preset === "under10k") return canShowPrice(a) && !a.priceOnRequest && a.price <= 10000;
+  const size = maxDimension(a.dimensions);
+  if (preset === "small") return size > 0 && size <= 25;
+  return size > 30;
+}
+
 export function Gallery() {
   const works = useArtworks();
   const series = useSeries().data;
@@ -27,18 +58,38 @@ export function Gallery() {
   const [selected, setSelected] = useState("");
   const [technique, setTechnique] = useState("");
   const [status, setStatus] = useState("");
+  const [preset, setPreset] = useState<CatalogPreset>("");
+  const [sort, setSort] = useState<SortMode>("recommended");
   const [filters, setFilters] = useState(false);
   useEffect(() => {
     setSelected(new URLSearchParams(search).get("series") || "");
   }, [search]);
   const techniques = [...new Set(works.data.map(a => a.technique).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
-  const filtered =
-    works.data?.filter(
-      (a) =>
-        (!selected || a.series === selected) &&
-        (!technique || a.technique === technique) &&
-        (!status || a.status === status),
-    ).sort((a, b) => Number(b.status === "available") - Number(a.status === "available"));
+  const published = useMemo(
+    () => (works.data ? expireReservations(filterPublicArtworks(works.data)).items : []),
+    [works.data],
+  );
+  const filtered = useMemo(
+    () =>
+      sortArtworks(
+        published.filter(
+          (a) =>
+            (!selected || a.series === selected) &&
+            (!technique || a.technique === technique) &&
+            (!status || a.status === status) &&
+            matchesPreset(a, preset),
+        ),
+        sort,
+      ),
+    [published, selected, technique, status, preset, sort],
+  );
+  const resetAll = () => {
+    setStatus("");
+    setTechnique("");
+    setSelected("");
+    setPreset("");
+    setSort("recommended");
+  };
   return (
     <>
       <section className="container page-head">
@@ -82,6 +133,29 @@ export function Gallery() {
             <SlidersHorizontal size={15} /> Фильтры
           </button>
         </div>
+        <div className="catalog-controls" role="group" aria-label="Сортировка и быстрые фильтры">
+          <div className="preset-chips" role="group" aria-label="Быстрые фильтры">
+            {(Object.keys(presetLabels) as CatalogPreset[]).slice(1).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`chip${preset === key ? " active" : ""}`}
+                aria-pressed={preset === key}
+                onClick={() => setPreset(preset === key ? "" : key)}
+              >
+                {presetLabels[key]}
+              </button>
+            ))}
+          </div>
+          <label className="sort-select">
+            <span>Сортировка</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as SortMode)}>
+              {(Object.keys(sortLabels) as SortMode[]).map((key) => (
+                <option key={key} value={key}>{sortLabels[key]}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         {filters && (
           <div className="filter-panel">
             <label>
@@ -104,18 +178,14 @@ export function Gallery() {
             </label>
             <button
               className="text-link"
-              onClick={() => {
-                setStatus("");
-                setTechnique("");
-                setSelected("");
-              }}
+              onClick={resetAll}
             >
               Сбросить <X size={13} />
             </button>
           </div>
         )}
-        <p className="catalog-count">
-          {filtered.length} {filtered.length === 1 ? "работа" : "работы"}
+        <p className="catalog-count" aria-live="polite">
+          {formatWorksCount(filtered.length)}
         </p>
         {works.isLoading ? (
           <Loading />
